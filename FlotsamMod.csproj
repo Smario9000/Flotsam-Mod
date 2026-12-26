@@ -11,6 +11,11 @@
   <ItemGroup>
     <Compile Include="FlotsamMod.cs" />
     <!-- Reference the loader API only. The player's installation supplies it at runtime. -->
+    <PackageDownload Include="HarmonyX" Version="[2.10.2]" />
+    <Reference Include="0Harmony">
+      <HintPath>$(NuGetPackageRoot)harmonyx/2.10.2/lib/net45/0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <PackageDownload Include="LavaGang.MelonLoader" Version="[0.7.3]" />
     <Reference Include="MelonLoader">
       <HintPath>$(NuGetPackageRoot)lavagang.melonloader/0.7.3/lib/net472/MelonLoader.dll</HintPath>

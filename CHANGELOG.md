@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.0.1.0 — First gameplay build
+
+The diagnostic and gameplay DLLs share the requested version. Use the `v0.0.1.0-gameplay` release and replace the old DLL. The weather scan has been retired.
+
+### Character generation and configuration
+
+1. Added `UserData/FlotsamMod.cfg`. Create it only when absent, read it on startup and default to `FemaleOnly = true`. A typo disables conversion for that launch while keeping the separate library.
+2. Inspected Epic 1.0.1f10's AgentDescriptor, AgentProfile and DrifterAttributesEffectExtensions. Changing only GetRandomGender would miss forced backgrounds. Supply Female to SetGender after the background's decision, before the game selects a voice or generates a name.
+3. Forced male backgrounds can specify a look. Ask SetLookProperties for a fresh female look and matching indices. Keep existing names, traits and story identity.
+4. PersistentData.Restore writes stored properties directly. Refresh the voice and look for a male descriptor after restoration. Older AgentPersistentData restoration calls Initialize but overwrites the look later, so refresh that look after loading. Leave already female saved characters alone.
+
+### Separate save library
+
+1. Traced PlatformEpic, EpicUser, DefaultUser and PlayerRun. The game builds community paths by appending the name to the root. Preserve the trailing separator and let Flotsam handle file formats, compression, autosave rotation and loading.
+2. Redirect the save root at its game call sites, including folder buttons and both legacy migration paths. Redirecting only new writes would leave Load browsing the original library. Changing Unity's global data folder would also move unrelated settings.
+3. Check write access before installing redirects. On a patch error, roll back the affected patch group and log the error. Do not assume isolation after a startup error. Existing saves are never automatically imported.
+4. Compiled against MelonLoader 0.7.3 and HarmonyX 2.10.2. Nine simulated checks using HarmonyX 2.16.1 covered config creation and persistence, save roots, migration and UI paths, disabled generation, forced backgrounds and three restoration cases. The Epic assembly supplied method signatures and field references. Windows gameplay, save round trips and loader compatibility still require in-game testing.
+
 ## 0.0.1.0 — Diagnostic preview, Epic files checked, in-game test pending
 
 ### Why this build exists
