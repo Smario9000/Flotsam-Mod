@@ -1,8 +1,8 @@
 # Flotsam Mod
 
-**0.0.1.6 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.1.7 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.6/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.7/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
 **Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
 
@@ -24,11 +24,11 @@
 
 ## Updating from the main menu
 
-For a first install, download the DLL manually. Players on 0.0.1.5 can use the main menu updater. On Windows, startup checks the [GitHub Releases page](https://github.com/Smario9000/Flotsam-Mod/releases) in the background through its public API. The check includes previews because this project publishes preview builds. GitHub receives a standard request with the mod version. No saves, credentials or configuration files are uploaded.
+For a first install, download the DLL manually. When upgrading from 0.0.1.5 or 0.0.1.6 the old helper still controls the restart. If the mod is missing, exit and launch normally through Epic before loading a community. On Windows, each visit to the main menu checks the [GitHub Releases page](https://github.com/Smario9000/Flotsam-Mod/releases) in the background through its public API. The check includes previews because this project publishes preview builds. GitHub receives a standard request with the mod version. No saves, credentials or configuration files are uploaded.
 
-When the main menu has finished loading, **Download update** appears on the right only for a newer eligible release. Click it to see the installed and offered versions. **No** closes the prompt. **Yes** downloads the DLL and checks its size, SHA-256 digest from GitHub, assembly name and four-part version. Starting a game during the download cancels the automatic restart.
+The right panel shows the installed version and confirms when you are current. If the check fails it says so. **Download update** appears for a newer eligible release. Click it to see the installed and offered versions. **No** closes the prompt. **Yes** downloads the DLL and checks its size, SHA-256 digest from GitHub, assembly name and four-part version. Starting a game during the download cancels the automatic restart.
 
-Keep the menu open. A bundled Windows helper waits for Flotsam to exit, replaces `Mods/FlotsamMod.dll` and requests a fresh Epic launch. If the matching Epic installation cannot be found, it tries the local executable. If the launcher does not reopen the game, start it manually through Epic. The helper needs .NET Framework 4.7.2 or later and write access to Mods and UserData. No separate helper download is needed.
+Keep the menu open. A bundled Windows helper waits for Flotsam to exit, replaces `Mods/FlotsamMod.dll` and requests a fresh Epic launch. If the matching Epic installation cannot be found, it tries the local executable. If the launcher does not reopen the game, start it manually through Epic. Starting with updates initiated from 0.0.1.7, the helper clears the inherited MelonLoader flag and waits up to three minutes for the new mod to confirm setup. Check `restart.log` in the update folder. If you see a warning, check the loader log and save path before playing. The helper needs .NET Framework 4.7.2 or later and write access to Mods and UserData. No separate helper download is needed.
 
 **Recovery** — With the game closed, find the most recent update folder containing `FlotsamMod.previous` under `UserData/FlotsamMod/Updates`. Copy that file to Mods as `FlotsamMod.dll` to restore the preceding build. Keep only one mod DLL in Mods.
 
@@ -52,7 +52,11 @@ Small steps use engine range and energy. Leaving an interaction area can cancel 
 
 ### Starting crew
 
-For six drifters, close Flotsam, set `StartingCharacters = 6`, restart and begin a **new game**. You still customize three drifters. The other three join automatically when you press Start. The tutorial uses its own profile pool and fills remaining slots. Existing saves keep their crew count.
+For eight drifters, close Flotsam, set `StartingCharacters = 8`, restart and begin a **new game**. Drag the top scrollbar from **Crew 1–3 / 8** to **Crew 6–8 / 8** or use the mouse wheel. Scroll up to move left and down to move right, one drifter at a time. Close the skill list before scrolling the crew.
+
+Each drifter keeps their own skill preference and reroll result. Selecting a skill biases the next reroll. Click **Reroll** to apply it. **Confirm Crew** starts with everyone regardless of which three are visible. At the default of three the screen stays unchanged. If the bar is missing with a larger crew, check `MelonLoader/Latest.log` for “Crew browser ready” or a preview error. If setup fails the mod falls back to automatic extras.
+
+The tutorial uses its own profile pool and fills remaining slots. Existing saves keep their crew count.
 
 Enter a whole number from 3 through 100. The default is 3. Invalid values fall back to 3. The upper bound guards against typing errors and has not been playtested. Starting food and fresh water scale automatically. Materials and housing stay the same. On upgrade the mod adds the missing setting once, keeping your other edits. Check the effective count in `MelonLoader\Latest.log`.
 

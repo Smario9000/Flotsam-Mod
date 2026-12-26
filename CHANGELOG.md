@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.1.7 — Browse the full starting crew and verify updates
+
+1. Previously, a player starting with eight drifters could only customize three. The other five were generated during confirmation. Generate those five when CharacterSelector.Initialize finishes so every drifter can be reviewed before starting.
+2. Epic 1.0.1f10 checks the prefab card count against the scenario. Each CharacterPreview also creates a camera and a 1024 × 1024 render texture. Keep the three native cards and move them through the roster using a top scrollbar or the wheel. Wheel up goes left and down goes right. An open preference list retains wheel control.
+3. Save each descriptor, attribute bias and dropdown index separately because the dropdown filters the available skills. Refresh portraits, backgrounds and navigation without another random roll. Leave the original reroll odds intact. Confirming from any position restores the first three for the game's spawn loop, then adds the remaining selected descriptors before community projects start. Keep tutorials and existing saves separate.
+4. For issue [#1](https://github.com/Smario9000/Flotsam-Mod/issues/1), check releases after MainMenu.Start completes on each visit. Discard results from a previous visit. Show the installed four-part version when current and distinguish a failed check from a successful one.
+5. A player reported a restart without MelonLoader. [MelonLoader 0.7.5 LoaderConfig.Initialize](https://github.com/LavaGang/MelonLoader/blob/v0.7.5/MelonLoader/LoaderConfig.cs) disables loading when the child inherits MELONLOADER_LOADED. Clear that flag for the helper and relaunch. This is a possible cause of the report. Preserve the Epic and local launch routes. Require the expected version to acknowledge setup with the modded save directory ready. Log the route and warn after three minutes without confirmation. The helper bundled with the old version still handles the transition into this build.
+6. Simulated eight individual rerolls, scrolling in both directions, confirming from the final three, menu re-entry and matching or mismatched startup acknowledgments. The Windows installer test uses a stand-in game with the loader flag set. Actual portrait rendering, wheel input, Epic launch and MelonLoader startup require an in-game test.
+
 ## 0.0.1.6 — Town steering and overflow hauling preview
 
 1. On Epic 1.0.1f10 the normal town view disables WorldMap. Its physics component reads the arrow keys only while active. Hook WorldMapManager.Update, which runs in both views, and read the physical arrows in ordinary gameplay. Append `TownViewArrowKeys = true` once to existing configs. Set it to false to opt out.

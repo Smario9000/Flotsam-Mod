@@ -22,7 +22,7 @@ namespace FlotsamMod
             Updater.Tick();
         }
 
-        public override void OnGUI() => Updater.Draw();
+        public override void OnGUI() { CrewBrowser.Draw(); Updater.Draw(); }
 
         public override void OnInitializeMelon()
         {
@@ -51,6 +51,7 @@ namespace FlotsamMod
                     catch (Exception e) { LoggerInstance.Warning("Town steering unavailable. " + e); }
                 }
                 LoggerInstance.Msg("StartingCharacters = " + Settings.StartingCharacters);
+                Updater.ConfirmStartup(data);
             }
             catch (Exception error)
             {
@@ -64,7 +65,7 @@ namespace FlotsamMod
         internal static int StartingCharacters { get; private set; }
         internal static bool TownViewArrowKeys { get; private set; }
         private const string KeysDefault = "# Experimental arrow controls in normal town view.\nTownViewArrowKeys = true\n";
-        private const string CrewDefault = "# Total crew for new games (3-100). Extras join after selection.\nStartingCharacters = 3\n";
+        private const string CrewDefault = "# Total crew for new games (3-100). Scroll to edit extra crew.\nStartingCharacters = 3\n";
 
         internal static bool Read(string data)
         {
@@ -130,7 +131,10 @@ namespace FlotsamMod
             var harmony = new HarmonyLib.Harmony("Smario9000.FlotsamMod.StartingCrew");
             try
             {
+                harmony.Patch(AccessTools.DeclaredMethod(game.GetType("CharacterSelector", true), "Initialize"),
+                    postfix: new HarmonyMethod(typeof(CrewBrowser), nameof(CrewBrowser.Open)));
                 harmony.Patch(AccessTools.DeclaredMethod(game.GetType("NewGamePanel", true), "StartGame"),
+                    prefix: new HarmonyMethod(typeof(CrewBrowser), nameof(CrewBrowser.Confirm)),
                     transpiler: new HarmonyMethod(typeof(StartingCrew), nameof(Normal)));
                 harmony.Patch(AccessTools.DeclaredMethod(game.GetType("PajamaLlama.Flotsam.Narrative.TutorialScenario", true),
                     "SpawnStartingDrifters"), postfix: new HarmonyMethod(typeof(StartingCrew), nameof(FeedTutorial)),
@@ -140,7 +144,7 @@ namespace FlotsamMod
         }
 
         // Epic 1.0.1f10 CharacterSelector.Initialize throws if Inhabitants
-        // differs from the prefab's preview count. Leave that screen alone.
+        // differs from the prefab's preview count. Keep three live cards.
         // Remember the actual array length, then fill the remaining places after
         // the preview loop, before projects and NewGamePanelClosed listeners run.
         internal static IEnumerable<CodeInstruction> Normal(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
@@ -174,9 +178,9 @@ namespace FlotsamMod
         private static void Fill(int selected)
         {
             object agents = manager.GetValue(null);
-            // Every bunk gets a new descriptor. Cloning the captain gets confusing.
+            var roster = CrewBrowser.TakeRoster();
             for (int i = selected; i < Settings.StartingCharacters; i++)
-                spawn.Invoke(agents, new[] { create.Invoke(null, null) });
+                spawn.Invoke(agents, new[] { roster?[i] ?? create.Invoke(null, null) });
             StartingSupplies.Grant(manager.DeclaringType.Assembly);
         }
 

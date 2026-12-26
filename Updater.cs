@@ -135,6 +135,25 @@ namespace FlotsamMod
             return dir;
         }
 
+        // Only the new mod can acknowledge a replacement. A window appearing
+        // is insufficient since vanilla Flotsam can also reach the main menu.
+        internal static void ConfirmStartup(string data)
+        {
+            try
+            {
+                var path = Path.Combine(data, "FlotsamMod", "Updates");
+                if (!Directory.Exists(path) || !Directory.Exists(Saves.Root)) return;
+                foreach (var dir in Directory.GetDirectories(path))
+                {
+                    var request = Path.Combine(dir, "pending");
+                    if (File.Exists(request) && File.ReadAllText(request) == Installed.ToString() &&
+                        DateTime.UtcNow - File.GetLastWriteTimeUtc(request) < TimeSpan.FromMinutes(4))
+                        File.WriteAllText(Path.Combine(dir, "loaded"), Installed.ToString());
+                }
+            }
+            catch (Exception e) { log?.Invoke("Cannot confirm restart. " + e.Message); }
+        }
+
         private static Action<string> log;
         private static Task<Asset> check;
         private static Task<string> download;
@@ -159,7 +178,20 @@ namespace FlotsamMod
             h.Patch(AccessTools.DeclaredMethod(type, "Start"), postfix: new HarmonyMethod(typeof(Updater), nameof(WrapStart)));
             foreach (var method in new[] { "OnGameStart", "OnDestroy" })
                 h.Patch(AccessTools.DeclaredMethod(type, method), prefix: new HarmonyMethod(typeof(Updater), nameof(Leave)));
-            check = Task.Run(() => Select(Get(Api, 4194304), Installed));
+            // Start runs once for each newly loaded MainMenu, including
+            // Return to Menu. Wait for its coroutine before querying GitHub.
+        }
+
+        private static void Refresh()
+        {
+            offer = null;
+            failed = false;
+            check = Task.Run(() =>
+            {
+                var latest = Select(Get(Api, 4194304), new Version(0, 0, 0, 0));
+                if (latest == null) throw new InvalidDataException("No verifiable releases.");
+                return latest.Version > Installed ? latest : null;
+            });
         }
 
         // MainMenu.Start is a coroutine. A normal postfix would run before
@@ -170,12 +202,23 @@ namespace FlotsamMod
         private static IEnumerator AfterStart(Behaviour instance, IEnumerator original)
         {
             while (original.MoveNext()) yield return original.Current;
-            if (instance) menu = instance;
+            if (instance)
+            {
+                menu = instance;
+                Refresh();
+            }
         }
 
         private static void Leave(Behaviour __instance)
         {
-            if (ReferenceEquals(menu, __instance)) menu = null;
+            if (ReferenceEquals(menu, __instance))
+            {
+                menu = null;
+                offer = null;
+                // Observe an abandoned request without applying stale results.
+                check?.ContinueWith(t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+                check = null;
+            }
             if (ReferenceEquals(consentMenu, __instance)) consentMenu = null;
         }
 
@@ -202,6 +245,7 @@ namespace FlotsamMod
                     var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(folder, "FlotsamMod.Installer.exe"),
                         Process.GetCurrentProcess().Id + " " + offer.Version + " " + offer.digest.Substring(7))
                         { UseShellExecute = false, WorkingDirectory = folder };
+                    start.EnvironmentVariables.Remove("MELONLOADER_LOADED");
                     helper = Process.Start(start);
                     deadline = DateTime.UtcNow.AddSeconds(20);
                 }
@@ -231,11 +275,20 @@ namespace FlotsamMod
 
         internal static void Draw()
         {
-            if (offer == null || quitting || !Visible()) return;
+            if (quitting || !Visible()) return;
             float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1920f, Screen.height / 1080f), .65f, 2f);
             var area = new Rect(Screen.width - 354 * scale, Screen.height * .68f, 326 * scale, 94 * scale);
             var style = new GUIStyle(GUI.skin.button) { fontSize = (int)(21 * scale), fontStyle = FontStyle.Bold };
             var busy = download != null || helper != null;
+            if (offer == null)
+            {
+                var status = check != null ? "Checking for updates…" :
+                    failed ? "Update check unavailable" : "You have the latest version";
+                style.alignment = TextAnchor.MiddleCenter;
+                style.fontSize = (int)(19 * scale);
+                GUI.Box(area, "FlotsamMod v" + Installed + "\n" + status, style);
+                return;
+            }
             var title = busy ? "Preparing update…" : failed ? "Retry download" : "Download update";
             var previous = GUI.backgroundColor;
             GUI.backgroundColor = new Color(.49f, .96f, .76f);
@@ -250,7 +303,8 @@ namespace FlotsamMod
             consentMenu = menu;
             failed = false;
             string data = MelonEnvironment.UserDataDirectory;
-            download = Task.Run(() => Stage(offer, data));
+            var chosen = offer;
+            download = Task.Run(() => Stage(chosen, data));
         }
     }
 }

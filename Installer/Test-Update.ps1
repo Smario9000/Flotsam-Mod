@@ -11,7 +11,14 @@ using System.Threading;
 public class FakeGame {
     public static void Main(string[] args) {
         var root = AppDomain.CurrentDomain.BaseDirectory;
-        if (args.Length == 0) { File.WriteAllText(Path.Combine(root, "restarted"), "yes"); return; }
+        if (args.Length == 0) {
+            if (Environment.GetEnvironmentVariable("MELONLOADER_LOADED") != null) return;
+            var version = System.Reflection.AssemblyName.GetAssemblyName(Path.Combine(root,"Mods","FlotsamMod.dll")).Version.ToString();
+            if (File.ReadAllText(Path.Combine(root,"install","pending")) != version) return;
+            File.WriteAllText(Path.Combine(root, "restarted"), "yes");
+            File.WriteAllText(Path.Combine(root,"install","loaded"),version);
+            return;
+        }
         using (File.OpenRead(Path.Combine(root, "Mods", "FlotsamMod.dll"))) {
             File.WriteAllText(Path.Combine(root, "running"), "yes");
             for (int i=0; i<300 && !File.Exists(Path.Combine(root, "quit")); i++) Thread.Sleep(100);
@@ -48,7 +55,9 @@ foreach ($mode in 'cancel','install') {
     Copy-Item $build "$work\FlotsamMod.download"
     $game = Start-Process "$root\Flotsam.exe" -ArgumentList waiting -PassThru
     Wait-TestFile running
+    $env:MELONLOADER_LOADED = "1"
     $helper = Start-Process "$work\Installer.exe" -ArgumentList $game.Id,$version,$hash -PassThru
+    Remove-Item Env:MELONLOADER_LOADED
     Wait-TestFile "$mode\ready"
     if ($mode -eq 'install') { Set-Content "$work\install" confirmed }
     if ((Get-FileHash $target).Hash -ne $old) { throw "Premature swap" }

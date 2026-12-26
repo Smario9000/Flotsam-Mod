@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
-    <Version>0.0.1.6</Version>
+    <Version>0.0.1.7</Version>
     <InformationalVersion>$(Version)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AssemblyVersion>$(Version)</AssemblyVersion>
@@ -14,6 +14,7 @@
     <Compile Include="FlotsamMod.cs" />
     <Compile Include="Updater.cs" />
     <Compile Include="TownSteering.cs" />
+    <Compile Include="CrewBrowser.cs" />
     <Reference Include="System.Runtime.Serialization" />
     <ProjectReference Include="Installer/Installer.csproj" ReferenceOutputAssembly="false" Private="false" />
     <EmbeddedResource Include="Installer/bin/$(Configuration)/net472/FlotsamMod.Installer.exe" LogicalName="FlotsamMod.Installer.exe" />
