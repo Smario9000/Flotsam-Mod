@@ -23,7 +23,3 @@
 The scan checks loaded `Assembly-CSharp` type names for weather and the five zone names. It prints up to 30 candidates and a total. A match could be unused code. Zero matches can miss other assemblies, data assets or different naming. A partial scan omits unreadable types. A skipped scan gives no evidence either way.
 
 For a bug report, include the storefront, game and mod versions, loader version, steps to reproduce, expected and actual behavior, and relevant log lines. Remove personal paths and identifiers. Keep game files out of issues and commits.
-
-## Build and versioning
-
-With the .NET 8 SDK and NuGet access, run `dotnet build -c Release` from the repository root. Copy only `bin/Release/net472/FlotsamMod.dll` and rename the copy to include the four-part version. The project references MelonLoader at compile time. No game files are required to build.
