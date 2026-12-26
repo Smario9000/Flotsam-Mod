@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.1.0 — Diagnostic preview, pending game verification
+## 0.0.1.0 — Diagnostic preview, Epic files checked, in-game test pending
 
 ### Why this build exists
 
@@ -9,7 +9,7 @@ The Epic player reported 1.0.1F10 while Steam advertised weather in 1.1.0. Befor
 ### Investigation and decisions
 
 1. Checked Pajama Llama's [Steam release notes](https://store.steampowered.com/news/app/821250/view/1852363463725159). The five zone names provided search terms. The notes describe Steam's update and leave Epic's installed content unresolved.
-2. Tried to inspect both parts of the supplied archive. Each exceeded the workspace's 32 MiB transfer limit. No game assembly was inspected. Selected a provisional Windows Mono target and documented how to check the installation before attempting a launch.
+2. Tried to inspect both parts of the supplied archive. Each exceeded the workspace's 32 MiB transfer limit. At this point we had no readable assembly. Selected a provisional Windows Mono target and documented how to check the installation before attempting a launch.
 3. Used MelonLoader's [UnityInformationHandler](https://github.com/LavaGang/MelonLoader/blob/v0.7.3/MelonLoader/InternalUtils/UnityInformationHandler.cs) for the product name and version. A case-insensitive product check avoids guessing the exact developer string. A different product name will suppress the report.
 4. Chose one late startup scan so the game has time to load its assemblies. Report missing assemblies separately from a completed scan with zero results. Keep readable types if some dependencies fail to load.
 5. Narrowed the search to weather and zone names. A plain substring search for rain would include terrain and training. Ignoring case and underscores catches variations such as Cold_Fog. Capping printed names at 30 keeps the log readable.
@@ -20,5 +20,8 @@ The Epic player reported 1.0.1F10 while Steam advertised weather in 1.1.0. Befor
 
 - Release compilation against MelonLoader 0.7.3 succeeded with zero errors and warnings. Verified assembly and file versions both read 0.0.1.0.
 - Invoked the compiled matcher with ten synthetic inputs. All five zone examples and WeatherManager matched. Terrain, Training, empty and null inputs were rejected.
-- Pending Windows test with the Epic base game. Confirm the scripting backend, load to the menu and compare the reported version and candidate list with the game's own version display. Investigate candidate usage before concluding that weather is playable.
+- The two smaller uploads resolved the transfer issue. Unity player metadata identifies Pajama Llama Games, Flotsam 1.0.1f10 and Unity 6000.3.28f1. The supplied Assembly-CSharp contains managed method bodies, supporting the Mono build choice.
+- Ran the compiled matcher offline against the namespaces and names of all 3,634 type definitions in the Epic assembly. Zero matched. String searches also found no names for the five Steam zones. The acid rain camera profile in globalgamemanagers is a visual clue. FogController and fog of war are insufficient evidence of weather gameplay. No game code or assets are distributed.
+- Kept the same DLL and version because the follow-up verified the original build without changing its behavior.
+- Pending Windows test with the Epic base game. Load to the menu and compare the reported version and candidate list with the game's own version display. Investigate candidate usage before concluding that weather is playable.
 - No Steam or DLC tests, gameplay patches or hotfixes yet.
