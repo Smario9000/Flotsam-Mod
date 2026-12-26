@@ -9,12 +9,6 @@
 | [Epic Games Store](https://store.epicgames.com/p/flotsam-266287) | Confirmed **1.0.1f10** on Unity **6000.3.28f1**. The supplied managed assembly supports targeting Mono. An in-game test is pending. |
 | [Steam](https://store.steampowered.com/app/821250/Flotsam/) | The [1.1.0 announcement](https://store.steampowered.com/news/app/821250/view/1852363463725159) introduced Freezing Winds, Cold Fog, Heavy Rain, Tropical Rain and Heatwave. A [1.1.0f1 hotfix](https://store.steampowered.com/news/app/821250/view/1852363463741214) followed. Steam compatibility is untested. |
 
-### Does the Epic build include the Weather Update?
-
-We found no evidence of the five 1.1.0 zones in the supplied Epic files. The mod's matcher returned zero hits across 3,634 type definitions in `Assembly-CSharp.dll`. We also searched strings in that assembly and `globalgamemanagers`. An **acid rain** camera profile, fog rendering and fog of war are present. A camera profile alone cannot tell us whether acid rain occurs during play. Other assemblies and assets remain unexamined.
-
-[Download the 0.0.1.0 DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.0/FlotsamMod-0.0.1.0.dll) · [Detailed changelog](CHANGELOG.md)
-
 ## Install on Windows
 
 1. Launch the unmodified game once, then close it. In Epic's Library, open the game's **… → Manage** menu and use the folder icon to locate the installation.
