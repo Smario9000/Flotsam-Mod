@@ -14,3 +14,4 @@
 !/Installer/Installer.csproj
 !/Installer/Program.cs
 !/Installer/Test-Update.ps1
+!/TownSteering.cs

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.1.6 — Town steering and overflow hauling preview
+
+1. On Epic 1.0.1f10 the normal town view disables WorldMap. Its physics component reads the arrow keys only while active. Hook WorldMapManager.Update, which runs in both views, and read the physical arrows in ordinary gameplay. Append `TownViewArrowKeys = true` once to existing configs. Set it to false to opt out.
+2. Apply short forward, reverse and turn steps through World.RepositionTownheart. Use engine speeds and charge for accepted travel. Update the map marker, region and scouting. Keep pause, loading, panel, map transition and other movement locks. Check world bounds, obstacle segments and landmark clearance. The map’s continuous collision physics and close-range landmark adjustments are unavailable in this mode.
+3. An eight-drifter test of 0.0.1.5 showed 30/20 water, no pickup at the yellow boat and two null-reference warnings a minute apart. The old log lacked a stack trace, so the failing call is unknown. The direct transfer loop would have skipped drifters even on success. Remove that loop and log full exceptions for hauling failures.
+4. Let StorageResourceProvider offer food or drink from the overloaded hold to the game's hauling tasks. Check compatible finished storage, exclude assigned items and subtract pending pickups before offering another unit. The game handles reservation and delivery. Keep the ordinary export rules for all other items. Recheck overfull holds after loading a save.
+5. Simulations covered 30/20 water, a ten-slot tank, canceled reservations, separate dry and liquid limits, config migration, turns, forward and reverse, low energy, bounds, obstacles, pause and map mode. Real crew scheduling, camera behavior, collision clearance and saving after travel still need testing in Flotsam.
+
 ## 0.0.1.5 — Main menu update check
 
 1. Check the public releases API for Smario9000/Flotsam-Mod in a background task. GitHub’s latest stable endpoint would miss the project’s previews. Compare the four numeric components, skip drafts and ignore assets missing the expected name, URL or digest.

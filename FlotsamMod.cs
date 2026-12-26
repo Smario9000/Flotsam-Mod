@@ -44,6 +44,12 @@ namespace FlotsamMod
                 StartingSupplies.Log = message => LoggerInstance.Msg(message);
                 StartingSupplies.Install(game);
                 StartingCrew.Install(game);
+                LoggerInstance.Msg("TownViewArrowKeys = " + Settings.TownViewArrowKeys);
+                if (Settings.TownViewArrowKeys)
+                {
+                    try { TownSteering.Install(game, message => LoggerInstance.Warning(message)); }
+                    catch (Exception e) { LoggerInstance.Warning("Town steering unavailable. " + e); }
+                }
                 LoggerInstance.Msg("StartingCharacters = " + Settings.StartingCharacters);
             }
             catch (Exception error)
@@ -56,6 +62,8 @@ namespace FlotsamMod
     internal static class Settings
     {
         internal static int StartingCharacters { get; private set; }
+        internal static bool TownViewArrowKeys { get; private set; }
+        private const string KeysDefault = "# Experimental arrow controls in normal town view.\nTownViewArrowKeys = true\n";
         private const string CrewDefault = "# Total crew for new games (3-100). Extras join after selection.\nStartingCharacters = 3\n";
 
         internal static bool Read(string data)
@@ -66,7 +74,8 @@ namespace FlotsamMod
                 File.WriteAllText(file, "# Restart after editing.\nFemaleOnly = true\n" + CrewDefault);
 
             bool? female = null;
-            bool hasCrew = false;
+            bool hasCrew = false, hasKeys = false;
+            TownViewArrowKeys = true;
             StartingCharacters = 3;
             foreach (string raw in File.ReadLines(file))
             {
@@ -75,18 +84,23 @@ namespace FlotsamMod
                 string key = pair[0].Trim(), value = pair[1].Trim();
                 if (key.Equals("FemaleOnly", StringComparison.OrdinalIgnoreCase)
                     && bool.TryParse(value, out bool enabled)) female = enabled;
+                if (key.Equals("TownViewArrowKeys", StringComparison.OrdinalIgnoreCase))
+                {
+                    hasKeys = true;
+                    TownViewArrowKeys = bool.TryParse(value, out bool keys) && keys;
+                }
                 if (!key.Equals("StartingCharacters", StringComparison.OrdinalIgnoreCase)) continue;
                 hasCrew = true;
                 StartingCharacters = ParseCount(value);
             }
             // Append once to older configs. A read-only file should never prevent
             // save redirection or silently switch players to the vanilla library.
-            if (!hasCrew)
+            if (!hasCrew || !hasKeys)
             {
-                try { File.AppendAllText(file, "\n" + CrewDefault); }
+                try { File.AppendAllText(file, "\n" + (hasCrew ? "" : CrewDefault) + (hasKeys ? "" : KeysDefault)); }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
-                    MelonLogger.Warning("Could not append StartingCharacters. Using 3. " + e.Message);
+                    MelonLogger.Warning("Could not append missing settings. Using defaults. " + e.Message);
                 }
             }
             if (!female.HasValue) MelonLogger.Warning("Missing or invalid FemaleOnly. Using false until corrected.");
@@ -193,9 +207,12 @@ namespace FlotsamMod
     {
         internal static Action<string> Log;
         private static PropertyInfo town, buildable, inventory, count, capacity, hasRoom, player;
-        private static MethodInfo getStorage, hasStorage, route, restore, take, add, available, matching;
+        private static MethodInfo getStorage, hasStorage, route, restore, available, matching, unreserved;
+        private static PropertyInfo locked, destination, project;
+        private static FieldInfo providerInventory, properties;
         private static object storageType, liquidType, foodTag, drinkTag, liquidTag;
-        private static readonly HashSet<object> tracked = new HashSet<object>();
+        private static readonly Dictionary<object, object> tracked = new Dictionary<object, object>();
+        private static readonly HashSet<object> announced = new HashSet<object>();
         private static DateTime nextCheck;
         private static bool checkLoad;
 
@@ -223,8 +240,13 @@ namespace FlotsamMod
             hasRoom = sub.GetProperty("HasCapacity");
             getStorage = inv.GetMethod("ReturnInventory", new[] { kind });
             restore = inv.GetMethod("RestoreItem", new[] { item, sub });
-            take = inv.GetMethod("TakeItem", new[] { item });
-            add = inv.GetMethod("AddItem", new[] { item, kind });
+            var provider = game.GetType("StorageResourceProvider", true);
+            providerInventory = AccessTools.Field(provider, "_subInventory");
+            locked = provider.GetProperty("Locked");
+            properties = item.GetField("Properties");
+            project = item.GetProperty("Project");
+            destination = item.GetProperty("MoveToInventory");
+            unreserved = sub.GetMethod("ReturnItemCount", new[] { typeof(bool) });
             matching = sub.GetMethod("ReturnItemsWithTags");
             available = community.GetMethod("ReturnAvailableStorages");
             if (restore == null || getStorage == null || count == null || capacity == null || hasRoom == null)
@@ -241,6 +263,15 @@ namespace FlotsamMod
                     postfix: new HarmonyMethod(typeof(StartingSupplies), nameof(Loaded)));
             }
             catch { h.UnpatchSelf(); throw; }
+            try
+            {
+                if (providerInventory == null || locked == null || properties == null || project == null ||
+                    destination == null || unreserved == null || available == null || matching == null)
+                    throw new MissingMemberException("Hauling API changed.");
+                h.Patch(AccessTools.DeclaredMethod(provider, "TryReturnFirstExportableItem"),
+                    transpiler: new HarmonyMethod(typeof(StartingSupplies), nameof(Offer)));
+            }
+            catch (Exception error) { Report(error); }
         }
 
         private static object TownInventory()
@@ -257,16 +288,23 @@ namespace FlotsamMod
         // Taking one ration from 244/100 should not open a space for more cargo.
         private static void Withdrawn(object __instance)
         {
-            if (!tracked.Contains(__instance)) return;
+            if (!tracked.ContainsKey(__instance)) return;
             int extra = Excess(__instance);
             if (extra >= 0) hasRoom.SetValue(__instance, false);
-            if (extra <= 0) tracked.Remove(__instance);
+            if (extra <= 0)
+            {
+                var completed = tracked[__instance];
+                tracked.Remove(__instance);
+                announced.Remove(__instance);
+                Log?.Invoke("Townheart overflow cleared for " + (drinkTag.Equals(completed) ? "water" : "food"));
+            }
         }
 
         // SubInventoryPersistentData saves all items and restores them regardless
         // of capacity. Wait for the town to finish loading before looking it up.
         private static void Loaded()
         {
+            announced.Clear();
             checkLoad = true;
             nextCheck = DateTime.UtcNow.AddSeconds(3);
         }
@@ -276,6 +314,7 @@ namespace FlotsamMod
             int bonus = 2 * Math.Max(0, Settings.StartingCharacters - 3);
             if (bonus == 0) return;
             tracked.Clear();
+            announced.Clear();
             Give(game, bonus, false);
             Give(game, bonus, true);
             nextCheck = DateTime.UtcNow.AddSeconds(3);
@@ -349,71 +388,107 @@ namespace FlotsamMod
                 var sub = getStorage.Invoke(inv, new[] { kind });
                 for (; added < bonus; added++)
                     restore.Invoke(inv, new[] { added == 0 ? first : Activator.CreateInstance(item, supply), sub });
-                if (Excess(sub) > 0) tracked.Add(sub);
+                if (Excess(sub) > 0) Track(sub, kind);
                 Log?.Invoke($"Starting {label} added = {added}. Townheart {kind} = {count.GetValue(sub)}/{capacity.GetValue(sub)}");
             }
             catch (Exception e) { Log?.Invoke($"Starting {label} stopped after {added}. " + e.GetBaseException().Message); }
         }
 
-        // A new warehouse has its own inventory. Move existing, unreserved
-        // supplies into compatible spaces, never manufacture another copy.
+        // TownheartStorage.Finish registers a separate StorageResourceProvider
+        // for each hold. On load, resolve them again after construction finishes.
         internal static void CheckStorage()
         {
-            if ((!checkLoad && tracked.Count == 0) || DateTime.UtcNow < nextCheck) return;
+            if (!checkLoad || DateTime.UtcNow < nextCheck) return;
             nextCheck = DateTime.UtcNow.AddSeconds(3);
             try
             {
                 var source = TownInventory();
-                var owner = player.GetValue(null);
                 tracked.Clear();
-                if (source == null || owner == null) return;
-                checkLoad = false;
+                if (source == null || player.GetValue(null) == null) return;
                 foreach (var kind in new[] { storageType, liquidType })
                 {
                     if (!(bool)hasStorage.Invoke(source, new[] { kind })) continue;
                     var sub = getStorage.Invoke(source, new[] { kind });
-                    if (sub == null || Excess(sub) <= 0) continue;
-                    tracked.Add(sub);
-                    MoveExcess(source, owner, sub, kind.Equals(liquidType) ? drinkTag : foodTag);
+                    if (sub != null && Excess(sub) > 0) Track(sub, kind);
                 }
+                checkLoad = false;
             }
-            catch (Exception e)
-            {
-                checkLoad = true;
-                Log?.Invoke("Storage transfer paused. " + e.GetBaseException().Message);
-                nextCheck = DateTime.UtcNow.AddMinutes(1);
-            }
+            catch (Exception e) { Report(e); }
         }
 
-        private static void MoveExcess(object source, object owner, object sub, object tag)
+        private static void Track(object sub, object kind)
         {
-            var supplies = (System.Collections.IEnumerable)matching.Invoke(sub, new[] { tag, null, (object)false });
-            var checkedTypes = new HashSet<object>();
-            foreach (var item in supplies)
+            tracked[sub] = kind.Equals(liquidType) ? drinkTag : foodTag;
+            Log?.Invoke($"Townheart {kind} overflow = {Excess(sub)}. Waiting for hauling and storage.");
+        }
+
+        private static DateTime nextError;
+        private static void Report(Exception error)
+        {
+            if (DateTime.UtcNow < nextError) return;
+            nextError = DateTime.UtcNow.AddSeconds(30);
+            Log?.Invoke("Overflow hauling check failed. " + error.GetBaseException());
+        }
+
+        // 0.0.1.5 attempted a direct TakeItem/AddItem. The reported 30/20
+        // water case produced a null reference without a stack trace. Even
+        // success skipped the crew. Offer the item, never take it here.
+        // ReserveResourceProviderItemsToHaul reserves the destination and
+        // ProjectAssignment reserves the item before asking for another.
+        private static object Candidate(object provider, object sub)
+        {
+            if (sub == null || !tracked.TryGetValue(sub, out var tag)) return null;
+            try
             {
-                if (Excess(sub) <= 0) { tracked.Remove(sub); break; }
-                var type = item.GetType();
-                if (type.GetProperty("MoveToInventory").GetValue(item) != null) continue;
-                var properties = type.GetField("Properties").GetValue(item);
-                if (checkedTypes.Contains(properties)) continue;
-                var destinations = (System.Collections.IEnumerable)available.Invoke(owner, new[] { item });
-                object target = null;
-                foreach (var storage in destinations)
+                if ((bool)locked.GetValue(provider)) return null;
+                // Subtract pending pickups so several haulers cannot claim the
+                // same excess. Recalculate after cancellations and consumption.
+                if ((int)unreserved.Invoke(sub, new object[] { false }) <= (int)capacity.GetValue(sub)) return null;
+                var owner = player.GetValue(null);
+                if (owner == null) return null;
+                var supplies = (System.Collections.IEnumerable)matching.Invoke(sub, new[] { tag, null, (object)false });
+                var checkedTypes = new HashSet<object>();
+                foreach (var item in supplies)
                 {
-                    var candidate = storage.GetType().GetProperty("Inventory").GetValue(storage);
-                    if (candidate != null && !ReferenceEquals(source, candidate)) { target = candidate; break; }
-                }
-                if (target == null) { checkedTypes.Add(properties); continue; }
-                if (take.Invoke(source, new[] { item }) == null) continue;
-                // A destination can reject an item if its filters changed.
-                // Return the same item to the original slot in that case.
-                if (!(bool)add.Invoke(target, new[] { item, storageType }))
-                {
-                    restore.Invoke(source, new[] { item, sub });
-                    tracked.Add(sub);
-                    checkedTypes.Add(properties);
+                    if (item == null || destination.GetValue(item) != null || project.GetValue(item) != null) continue;
+                    var props = properties.GetValue(item);
+                    if (props == null || !checkedTypes.Add(props)) continue;
+                    // Community checks each finished storage's filter and free
+                    // slots (including incoming reservations). The full source
+                    // cannot qualify. Avoid using aggregate free space here.
+                    var choices = (System.Collections.ICollection)available.Invoke(owner, new[] { item });
+                    if (choices == null || choices.Count == 0) continue;
+                    if (announced.Add(sub)) Log?.Invoke($"Townheart {tag} overflow offered for hauling.");
+                    return item;
                 }
             }
+            catch (Exception e) { Report(e); }
+            return null;
+        }
+
+        // Write the game's exact out Item type. All other providers and the
+        // usual exports from disallowed filters keep the original method body.
+        internal static IEnumerable<CodeInstruction> Offer(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var item = generator.DeclareLocal(properties.DeclaringType);
+            var vanilla = generator.DefineLabel();
+            yield return new CodeInstruction(OpCodes.Ldarg_0);
+            yield return new CodeInstruction(OpCodes.Ldarg_0);
+            yield return new CodeInstruction(OpCodes.Ldfld, providerInventory);
+            yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(StartingSupplies), nameof(Candidate)));
+            yield return new CodeInstruction(OpCodes.Castclass, properties.DeclaringType);
+            yield return new CodeInstruction(OpCodes.Stloc, item);
+            yield return new CodeInstruction(OpCodes.Ldloc, item);
+            yield return new CodeInstruction(OpCodes.Brfalse, vanilla);
+            yield return new CodeInstruction(OpCodes.Ldarg_1);
+            yield return new CodeInstruction(OpCodes.Ldloc, item);
+            yield return new CodeInstruction(OpCodes.Stind_Ref);
+            yield return new CodeInstruction(OpCodes.Ldc_I4_1);
+            yield return new CodeInstruction(OpCodes.Ret);
+            var entry = new CodeInstruction(OpCodes.Nop);
+            entry.labels.Add(vanilla);
+            yield return entry;
+            foreach (var op in instructions) yield return op;
         }
     }
 

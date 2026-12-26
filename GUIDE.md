@@ -1,8 +1,8 @@
 # Flotsam Mod
 
-**0.0.1.5 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.1.6 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.5/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.6/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
 **Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
 
@@ -24,7 +24,7 @@
 
 ## Updating from the main menu
 
-Install 0.0.1.5 manually once. On Windows, startup checks the [GitHub Releases page](https://github.com/Smario9000/Flotsam-Mod/releases) in the background through its public API. The check includes previews because this project publishes preview builds. GitHub receives a standard request with the mod version. No saves, credentials or configuration files are uploaded.
+For a first install, download the DLL manually. Players on 0.0.1.5 can use the main menu updater. On Windows, startup checks the [GitHub Releases page](https://github.com/Smario9000/Flotsam-Mod/releases) in the background through its public API. The check includes previews because this project publishes preview builds. GitHub receives a standard request with the mod version. No saves, credentials or configuration files are uploaded.
 
 When the main menu has finished loading, **Download update** appears on the right only for a newer eligible release. Click it to see the installed and offered versions. **No** closes the prompt. **Yes** downloads the DLL and checks its size, SHA-256 digest from GitHub, assembly name and four-part version. Starting a game during the download cancels the automatic restart.
 
@@ -41,7 +41,14 @@ On first launch the mod creates `UserData\FlotsamMod.cfg` beside the game's Mods
 ```ini
 FemaleOnly = true
 StartingCharacters = 3
+TownViewArrowKeys = true
 ```
+
+### Steering in town view
+
+Back up your save before trying this experimental control. In normal, unpaused town view, hold **↑** to go forward, **↓** to reverse, **←** to turn left or **→** to turn right. You can steer while driving. Release the arrows to stop issuing steps. The heading follows the yellow boat, independent of camera direction. Map controls stay unchanged.
+
+Small steps use engine range and energy. Leaving an interaction area can cancel work as it does when traveling on the map. The map’s physics are inactive in town view, so the mod checks bounds, obstacles and landmark clearance separately. Use map mode near land or if movement stops. Check your heading and position on the map after trying a short trip in open water. Set `TownViewArrowKeys = false` and restart to disable this feature. If steering encounters an exception it switches off for the session and logs the error.
 
 ### Starting crew
 
@@ -53,7 +60,7 @@ Enter a whole number from 3 through 100. The default is 3. Invalid values fall b
 
 Each starting drifter above three adds **two food items and two units of fresh water**. A starting crew of ten gets 14 extra food and 14 extra fresh water. No new setting is required. This applies to new games and tutorials. Loading a save or rescuing someone later earns no bonus.
 
-The mod uses the first food and looks for fresh water in the starting supplies. It prefers the water name or localization key and falls back to a single drinkable liquid when the name is unavailable. The bonus goes directly into the Townheart, even above its current capacity. For example, 50 original items plus 194 food gives 244/100. At 100/100 the Townheart is still full. At 99/100 one ordinary deposit fits. Every three seconds while over capacity, the mod checks for compatible storage and moves unreserved food or drinks there up to the excess. Water tanks and dry storage track their limits independently. It never raises the storage limit.
+The mod uses the first food and looks for fresh water in the starting supplies. It prefers the water name or localization key and falls back to a single drinkable liquid when the name is unavailable. The bonus goes directly into the Townheart, even above its current capacity. For example, 50 original items plus 194 food gives 244/100. At 100/100 the Townheart is still full. At 99/100 one ordinary deposit fits. The mod offers unreserved overflow to the game's hauling system when compatible finished storage has room. At 30/20 water, a new empty tank with ten free spaces can receive up to ten units. A drifter needs time and access to collect them. Consumption can reduce that amount. The log line `Townheart Drink overflow offered for hauling` means the game saw a candidate. Check the tank to confirm delivery. Water tanks and dry storage track their limits independently. It never raises the storage limit.
 
 The game saves the actual items. On reload, Epic 1.0.1f10 can log an over-capacity exception before restoring them. Back up saves and verify the count after reloading. The mod cannot recover undelivered items from 0.0.1.2. Look for `Starting food added` and `Starting fresh water added` in the log. If the mod cannot identify a supply or its destination is missing, it logs the problem and skips that bonus.
 
