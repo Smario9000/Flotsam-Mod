@@ -16,7 +16,7 @@ namespace FlotsamMod
 {
     public sealed class Main : MelonMod
     {
-        public override void OnUpdate() => StartingFood.Retry();
+        public override void OnUpdate() => StartingFood.CheckStorage();
 
         public override void OnInitializeMelon()
         {
@@ -34,6 +34,7 @@ namespace FlotsamMod
                 if (female) Drifters.Install(game);
                 LoggerInstance.Msg("FemaleOnly = " + female);
                 StartingFood.Log = message => LoggerInstance.Msg(message);
+                StartingFood.Install(game);
                 StartingCrew.Install(game);
                 LoggerInstance.Msg("StartingCharacters = " + Settings.StartingCharacters);
             }
@@ -177,97 +178,168 @@ namespace FlotsamMod
         }
     }
 
-    // Epic 1.0.1f10 TownheartSelector.InitializeTownheart and
-    // ScenarioBase.SpawnTownheartAndStartingResources read the same resource list.
-    // Grant the bonus AFTER those loops. Changing the shared asset would grow
-    // the pantry again every time the player started a new town.
+    // Epic 1.0.1f10 Inventory.RestoreItem performs the same bookkeeping as
+    // AddItem, but explicitly permits overflow. Only the one-time food grant
+    // gets this privilege. No edits to the prefab, limits or save format.
     internal static class StartingFood
     {
         internal static Action<string> Log;
-        private static object owner, food, sample;
-        private static PropertyInfo current;
-        private static MethodInfo store, spaces;
-        private static int remaining;
+        private static PropertyInfo town, buildable, inventory, count, capacity, hasRoom, player;
+        private static MethodInfo getStorage, restore, take, add, available, matching;
+        private static object storageType, foodTag;
+        private static object tracked;
         private static DateTime nextCheck;
+        private static bool checkLoad;
+
+        internal static void Install(Assembly game)
+        {
+            var inv = game.GetType("Inventory", true);
+            var sub = game.GetType("SubInventory", true);
+            var item = game.GetType("Item", true);
+            var kind = game.GetType("SubInventoryType", true);
+            var community = game.GetType("Community", true);
+            storageType = Enum.Parse(kind, "Storage");
+            foodTag = Enum.Parse(game.GetType("ItemProperties", true).GetField("Tags").FieldType, "Food");
+            town = game.GetType("Construction", true).GetProperty("Townheart");
+            buildable = town.PropertyType.GetProperty("Buildable");
+            inventory = buildable.PropertyType.GetProperty("Inventory");
+            player = community.GetProperty("PlayerCommunity");
+            count = sub.GetProperty("Count");
+            capacity = sub.GetProperty("Capacity");
+            hasRoom = sub.GetProperty("HasCapacity");
+            getStorage = inv.GetMethod("ReturnInventory", new[] { kind });
+            restore = inv.GetMethod("RestoreItem", new[] { item, sub });
+            take = inv.GetMethod("TakeItem", new[] { item });
+            add = inv.GetMethod("AddItem", new[] { item, kind });
+            matching = sub.GetMethod("ReturnItemsWithTags");
+            available = community.GetMethod("ReturnAvailableStorages");
+            if (restore == null || getStorage == null || count == null || capacity == null || hasRoom == null)
+                throw new MissingMemberException("Townheart storage API changed");
+
+            // Install even for a crew of three. A previous save may still be
+            // over capacity after the player changes StartingCharacters.
+            var h = new HarmonyLib.Harmony("Smario9000.FlotsamMod.Overflow");
+            try
+            {
+                h.Patch(AccessTools.DeclaredMethod(sub, "DecreaseItemCount"),
+                    postfix: new HarmonyMethod(typeof(StartingFood), nameof(Withdrawn)));
+                h.Patch(AccessTools.DeclaredMethod(game.GetType("SubInventoryPersistentData", true), "Restore"),
+                    postfix: new HarmonyMethod(typeof(StartingFood), nameof(Loaded)));
+            }
+            catch { h.UnpatchSelf(); throw; }
+        }
+
+        private static object TownInventory()
+        {
+            var heart = town.GetValue(null);
+            if (heart == null) return null;
+            var building = buildable.GetValue(heart);
+            return building == null ? null : inventory.GetValue(building);
+        }
+
+        private static int Excess(object sub) => (int)count.GetValue(sub) - (int)capacity.GetValue(sub);
+
+        // SubInventory.DecreaseItemCount unconditionally sets HasCapacity=true.
+        // Taking one ration from 244/100 should not open a space for more cargo.
+        private static void Withdrawn(object __instance)
+        {
+            if (!ReferenceEquals(__instance, tracked)) return;
+            int extra = Excess(__instance);
+            if (extra >= 0) hasRoom.SetValue(__instance, false);
+            if (extra <= 0) tracked = null;
+        }
+
+        // SubInventoryPersistentData saves all items and restores them regardless
+        // of capacity. Wait for the town to finish loading before looking it up.
+        private static void Loaded()
+        {
+            checkLoad = true;
+            nextCheck = DateTime.UtcNow.AddSeconds(3);
+        }
 
         internal static void Grant(Assembly game)
         {
-            Clear();
             int bonus = 2 * Math.Max(0, Settings.StartingCharacters - 3);
             if (bonus == 0) return;
+            int added = 0;
             try
             {
                 var settings = AccessTools.Property(game.GetType("GameManager", true), "Settings").GetValue(null);
                 var session = settings.GetType().GetField("SessionSettings").GetValue(settings);
                 var scenario = session.GetType().GetField("StartingScenario").GetValue(session);
                 var resources = (System.Collections.IEnumerable)scenario.GetType().GetField("StartingResources").GetValue(scenario);
-                var itemType = game.GetType("ItemProperties", true);
-                var tags = itemType.GetField("Tags");
-                uint mask = Convert.ToUInt32(Enum.Parse(tags.FieldType, "Food"));
-                // Pick one starter food, even if the scenario contains several.
-                // Checking the Food flag avoids treating water as a meal.
+                var tags = game.GetType("ItemProperties", true).GetField("Tags");
+                object food = null;
                 foreach (var entry in resources)
                 {
                     if (entry == null || (int)entry.GetType().GetField("Amount").GetValue(entry) <= 0) continue;
                     var candidate = entry.GetType().GetField("ItemProperties").GetValue(entry);
-                    if (candidate == null || (Convert.ToUInt32(tags.GetValue(candidate)) & mask) == 0) continue;
+                    if (candidate == null || (Convert.ToUInt32(tags.GetValue(candidate)) & Convert.ToUInt32(foodTag)) == 0) continue;
                     food = candidate;
                     break;
                 }
-                if (food == null) { Log?.Invoke("No food found in starting supplies. Bonus skipped."); return; }
-                var community = game.GetType("Community", true);
-                current = AccessTools.Property(community, "PlayerCommunity");
-                owner = current.GetValue(null);
+                if (food == null) { Log?.Invoke("No starter food found. Bonus skipped."); return; }
+                var inv = TownInventory();
+                var sub = getStorage.Invoke(inv, new[] { storageType });
                 var item = game.GetType("Item", true);
-                sample = Activator.CreateInstance(item, food);
-                spaces = community.GetMethod("ReturnAvailableStorages", new[] { item });
-                store = community.GetMethod("SpawnItemToAvailableStorage", new[] { itemType });
-                remaining = bonus;
-                Deliver();
-                Log?.Invoke($"Starting food added = {bonus - remaining}, awaiting storage = {remaining}");
+                for (; added < bonus; added++)
+                    restore.Invoke(inv, new[] { Activator.CreateInstance(item, food), sub });
+                tracked = Excess(sub) > 0 ? sub : null;
+                nextCheck = DateTime.UtcNow.AddSeconds(3);
+                Log?.Invoke($"Starting food added = {added}. Townheart = {count.GetValue(sub)}/{capacity.GetValue(sub)}");
             }
-            catch (Exception e) { Stop(e); }
+            catch (Exception e) { Log?.Invoke($"Starting food stopped after {added}. " + e.GetBaseException().Message); }
         }
 
-        // SpawnItemToAvailableStorage logs a game error when full. Probe first,
-        // then retry only the outstanding amount in this exact community.
-        private static void Deliver()
+        // A new warehouse has its own inventory. Move existing, unreserved
+        // food into compatible spaces, never manufacture another copy.
+        internal static void CheckStorage()
         {
-            while (remaining > 0)
-            {
-                var available = (System.Collections.ICollection)spaces.Invoke(owner, new[] { sample });
-                if (available.Count == 0 || !(bool)store.Invoke(owner, new[] { food }))
-                {
-                    nextCheck = DateTime.UtcNow.AddSeconds(3);
-                    return;
-                }
-                remaining--;
-            }
-            Clear();
-        }
-
-        internal static void Retry()
-        {
-            if (remaining == 0 || DateTime.UtcNow < nextCheck) return;
+            if ((!checkLoad && tracked == null) || DateTime.UtcNow < nextCheck) return;
+            nextCheck = DateTime.UtcNow.AddSeconds(3);
             try
             {
-                if (!ReferenceEquals(owner, current.GetValue(null))) { Clear(); return; }
-                Deliver();
-                if (remaining == 0) Log?.Invoke("All remaining starting food delivered.");
+                var source = TownInventory();
+                var owner = player.GetValue(null);
+                if (source == null || owner == null) { tracked = null; return; }
+                var sub = getStorage.Invoke(source, new[] { storageType });
+                checkLoad = false;
+                if (sub == null || Excess(sub) <= 0) { tracked = null; return; }
+                tracked = sub;
+                var foods = (System.Collections.IEnumerable)matching.Invoke(sub, new[] { foodTag, null, (object)false });
+                var checkedTypes = new HashSet<object>();
+                foreach (var item in foods)
+                {
+                    if (Excess(sub) <= 0) { tracked = null; break; }
+                    var type = item.GetType();
+                    if (type.GetProperty("MoveToInventory").GetValue(item) != null) continue;
+                    var properties = type.GetField("Properties").GetValue(item);
+                    if (checkedTypes.Contains(properties)) continue;
+                    var destinations = (System.Collections.IEnumerable)available.Invoke(owner, new[] { item });
+                    object target = null;
+                    foreach (var storage in destinations)
+                    {
+                        var candidate = storage.GetType().GetProperty("Inventory").GetValue(storage);
+                        if (candidate != null && !ReferenceEquals(source, candidate)) { target = candidate; break; }
+                    }
+                    if (target == null) { checkedTypes.Add(properties); continue; }
+                    if (take.Invoke(source, new[] { item }) == null) continue;
+                    // A destination can reject an item if its filters changed.
+                    // Return the same item to the original slot in that case.
+                    if (!(bool)add.Invoke(target, new[] { item, storageType }))
+                    {
+                        restore.Invoke(source, new[] { item, sub });
+                        tracked = sub;
+                        checkedTypes.Add(properties);
+                    }
+                }
             }
-            catch (Exception e) { Stop(e); }
-        }
-
-        private static void Stop(Exception e)
-        {
-            Clear();
-            Log?.Invoke("Starting food delivery stopped. " + e.GetBaseException().Message);
-        }
-
-        private static void Clear()
-        {
-            owner = food = sample = null;
-            remaining = 0;
+            catch (Exception e)
+            {
+                checkLoad = false;
+                Log?.Invoke("Storage transfer paused. " + e.GetBaseException().Message);
+                nextCheck = DateTime.UtcNow.AddMinutes(1);
+            }
         }
     }
 

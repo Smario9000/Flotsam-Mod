@@ -1,8 +1,8 @@
 # Flotsam Mod
 
-**0.0.1.2 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.1.3 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.2/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.3/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
 **Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
 
@@ -41,7 +41,9 @@ Enter a whole number from 3 through 100. The default is 3. Invalid values fall b
 
 Each starting drifter above three adds two food items. Four drifters get two extra items, six get six and ten get fourteen. This applies to new games and tutorials. Loading a save or rescuing someone later earns no bonus.
 
-The mod uses the first food in the starting supplies. When storage fills, it checks for space every three seconds during that session. Pending food does not survive a reload or a change of community. Look for `Starting food added` in the log. If the scenario has no starter food, the mod logs a warning and skips the bonus.
+The mod uses the first food in the starting supplies. The bonus goes directly into the Townheart, even above its current capacity. For example, 50 original items plus 194 food gives 244/100. At 100/100 the Townheart is still full. At 99/100 one ordinary deposit fits. Every three seconds while over capacity, the mod checks for compatible storage and moves unreserved food there up to the excess. It never raises the storage limit.
+
+The game saves the actual items. On reload, Epic 1.0.1f10 can log an over-capacity exception before restoring them. Back up saves and verify the count after reloading. The mod cannot recover undelivered items from 0.0.1.2. Look for `Starting food added` in the log. If the scenario has no starter food, the mod logs a warning and skips the bonus.
 
 ### Female-only drifters
 

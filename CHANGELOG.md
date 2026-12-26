@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.1.3 — Temporary Townheart overflow
+
+1. Replaced the in-memory food queue. In 0.0.1.2, leaving a session could lose undelivered rations. The grant now uses Inventory.RestoreItem to place the entire bonus in the Townheart after normal supplies. It keeps the real item count, weight, capacity and inventory notifications.
+2. Inspected SubInventory.DecreaseItemCount in Epic 1.0.1f10. It marks space available after every withdrawal. Correct that flag for tracked overflow down to and including exact capacity. Below capacity the game handles ordinary deposits.
+3. Use the actual storage capacity at runtime. Check every three seconds for compatible storage and transfer existing unreserved food up to the excess. Return a rejected transfer to the Townheart. No permanent storage upgrade or additional configuration.
+4. SubInventoryPersistentData saves all items. Its Restore method logs an exception for an overfull inventory before restoring the items anyway. Keep the diagnostic visible. Recheck the Townheart after loading, even if the user has changed StartingCharacters to three.
+5. Offline simulation checked 50 + 194 = 244/100, withdrawals through 100 and 99, a simulated reload, rejected transfers and two new stores accepting 100 and 44. The real game UI, save round trip and storage behavior still need a Windows test.
+
 ## 0.0.1.2 — Extra starting food and a fixed DLL name
 
 1. Traced starting supplies to TownheartSelector.InitializeTownheart and ScenarioBase.SpawnTownheartAndStartingResources in Epic 1.0.1f10. Both use StartingResources. Editing its shared amounts could compound across new games or displace original supplies.
