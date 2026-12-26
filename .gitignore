@@ -1,0 +1,8 @@
+# Keep local game installs, archives, IDE state and compiled outputs out of Git.
+/*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/CHANGELOG.md
+!/FlotsamMod.csproj
+!/FlotsamMod.cs
