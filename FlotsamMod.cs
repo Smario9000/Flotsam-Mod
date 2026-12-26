@@ -16,10 +16,18 @@ namespace FlotsamMod
 {
     public sealed class Main : MelonMod
     {
-        public override void OnUpdate() => StartingSupplies.CheckStorage();
+        public override void OnUpdate()
+        {
+            StartingSupplies.CheckStorage();
+            Updater.Tick();
+        }
+
+        public override void OnGUI() => Updater.Draw();
 
         public override void OnInitializeMelon()
         {
+            try { Updater.Start(Assembly.Load("Assembly-CSharp"), message => LoggerInstance.Msg(message)); }
+            catch (Exception error) { LoggerInstance.Warning("Update check unavailable. " + error.Message); }
             LoggerInstance.Msg("Mod " + typeof(Main).Assembly.GetName().Version +
                 " | Flotsam " + UnityInformationHandler.GameVersion);
             try

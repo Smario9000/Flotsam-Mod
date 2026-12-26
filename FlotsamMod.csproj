@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
-    <Version>0.0.1.4</Version>
+    <Version>0.0.1.5</Version>
     <InformationalVersion>$(Version)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AssemblyVersion>$(Version)</AssemblyVersion>
@@ -12,6 +12,23 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="FlotsamMod.cs" />
+    <Compile Include="Updater.cs" />
+    <Reference Include="System.Runtime.Serialization" />
+    <ProjectReference Include="Installer/Installer.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <EmbeddedResource Include="Installer/bin/$(Configuration)/net472/FlotsamMod.Installer.exe" LogicalName="FlotsamMod.Installer.exe" />
+    <PackageDownload Include="UnityEngine.Modules" Version="[2021.3.33]" />
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.IMGUIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <!-- Reference the loader API only. The player's installation supplies it at runtime. -->
     <PackageDownload Include="HarmonyX" Version="[2.10.2]" />
     <Reference Include="0Harmony">

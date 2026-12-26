@@ -7,3 +7,10 @@
 !/FlotsamMod.csproj
 !/FlotsamMod.cs
 !/GUIDE.md
+
+!/Updater.cs
+!/Installer/
+/Installer/*
+!/Installer/Installer.csproj
+!/Installer/Program.cs
+!/Installer/Test-Update.ps1

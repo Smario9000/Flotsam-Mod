@@ -1,8 +1,8 @@
 # Flotsam Mod
 
-**0.0.1.4 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.1.5 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.4/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.5/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
 **Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
 
@@ -21,6 +21,18 @@
 4. Start Flotsam through Epic, reach the menu, then exit. Confirm that MelonLoader created `Mods` and `MelonLoader\Latest.log` beside the executable. Resolve any loader errors before adding the mod.
 5. Place one copy of `FlotsamMod.dll` in `Mods`. Published builds belong under [Releases](https://github.com/Smario9000/Flotsam-Mod/releases). Remove older copies first. To uninstall, close the game and remove the mod DLL.
 6. Relaunch and check `MelonLoader\Latest.log` for **Save folder =** and **StartingCharacters =** before playing. If setup fails or the folder points elsewhere, exit without saving. Check folder permissions and the game version.
+
+## Updating from the main menu
+
+Install 0.0.1.5 manually once. On Windows, startup checks the [GitHub Releases page](https://github.com/Smario9000/Flotsam-Mod/releases) in the background through its public API. The check includes previews because this project publishes preview builds. GitHub receives a standard request with the mod version. No saves, credentials or configuration files are uploaded.
+
+When the main menu has finished loading, **Download update** appears on the right only for a newer eligible release. Click it to see the installed and offered versions. **No** closes the prompt. **Yes** downloads the DLL and checks its size, SHA-256 digest from GitHub, assembly name and four-part version. Starting a game during the download cancels the automatic restart.
+
+Keep the menu open. A bundled Windows helper waits for Flotsam to exit, replaces `Mods/FlotsamMod.dll` and requests a fresh Epic launch. If the matching Epic installation cannot be found, it tries the local executable. If the launcher does not reopen the game, start it manually through Epic. The helper needs .NET Framework 4.7.2 or later and write access to Mods and UserData. No separate helper download is needed.
+
+**Recovery** — With the game closed, find the most recent update folder containing `FlotsamMod.previous` under `UserData/FlotsamMod/Updates`. Copy that file to Mods as `FlotsamMod.dll` to restore the preceding build. Keep only one mod DLL in Mods.
+
+Offline play still works. Network, rate-limit or verification failures are logged in `MelonLoader/Latest.log`. For a manual update use the Releases link above. The check considers the first 100 published release entries with four-part tags, the exact DLL asset name and a GitHub SHA-256 digest.
 
 ## Configuration
 

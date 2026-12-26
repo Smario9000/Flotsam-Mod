@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.1.5 — Main menu update check
+
+1. Check the public releases API for Smario9000/Flotsam-Mod in a background task. GitHub’s latest stable endpoint would miss the project’s previews. Compare the four numeric components, skip drafts and ignore assets missing the expected name, URL or digest.
+2. In Epic 1.0.1f10, MainMenu.Start returns an enumerator and waits for settings. Wait for that coroutine to finish and for LoadingScreen.IsLoading to clear before drawing the right-side button. Hide it when gameplay starts or the menu is destroyed.
+3. A Windows Yes/No prompt identifies previews and explains the restart. Download only on Yes. Check the release size, SHA-256, assembly identity and version before asking the game to exit. Abandon the restart if the player leaves the menu.
+4. UIManager.RestartGame only reloads the current scene. Use GameManager.QuitToDesktop and an embedded Windows helper so the process releases the DLL. Recheck the file after exit, replace it with a backup, then relaunch via the matching Epic catalog entry or the game executable. No old login arguments are forwarded.
+5. Tested release selection, hotfix ordering, rejected hosts and digests, a real 0.0.1.4 download and embedded helper extraction. Added a Windows workflow test for cancellation, a locked mod file, backup and relaunch using a stand-in executable. Menu appearance and Epic authentication require an actual Flotsam test.
+
 ## 0.0.1.4 — Fresh water for larger crews
 
 1. Applied the food rule to fresh water for normal and tutorial starts. Each drifter beyond three gets two of each. Loading a community does not trigger another grant.
