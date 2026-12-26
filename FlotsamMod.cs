@@ -8,7 +8,7 @@ using MelonLoader;
 using MelonLoader.InternalUtils;
 using MelonLoader.Utils;
 
-[assembly: MelonInfo(typeof(FlotsamMod.Main), "Flotsam Mod", "0.0.1",
+[assembly: MelonInfo(typeof(FlotsamMod.Main), "FlotsamMod", "0.0.1",
     "Smario9000", "https://github.com/Smario9000/Flotsam-Mod/releases")]
 [assembly: MelonGame("Pajama Llama Games", "Flotsam")]
 
@@ -16,6 +16,8 @@ namespace FlotsamMod
 {
     public sealed class Main : MelonMod
     {
+        public override void OnUpdate() => StartingFood.Retry();
+
         public override void OnInitializeMelon()
         {
             LoggerInstance.Msg("Mod " + typeof(Main).Assembly.GetName().Version +
@@ -31,6 +33,7 @@ namespace FlotsamMod
                 LoggerInstance.Msg("Save folder = " + Saves.Root);
                 if (female) Drifters.Install(game);
                 LoggerInstance.Msg("FemaleOnly = " + female);
+                StartingFood.Log = message => LoggerInstance.Msg(message);
                 StartingCrew.Install(game);
                 LoggerInstance.Msg("StartingCharacters = " + Settings.StartingCharacters);
             }
@@ -107,7 +110,8 @@ namespace FlotsamMod
                 harmony.Patch(AccessTools.DeclaredMethod(game.GetType("NewGamePanel", true), "StartGame"),
                     transpiler: new HarmonyMethod(typeof(StartingCrew), nameof(Normal)));
                 harmony.Patch(AccessTools.DeclaredMethod(game.GetType("PajamaLlama.Flotsam.Narrative.TutorialScenario", true),
-                    "SpawnStartingDrifters"), transpiler: new HarmonyMethod(typeof(StartingCrew), nameof(Tutorial)));
+                    "SpawnStartingDrifters"), postfix: new HarmonyMethod(typeof(StartingCrew), nameof(FeedTutorial)),
+                    transpiler: new HarmonyMethod(typeof(StartingCrew), nameof(Tutorial)));
             }
             catch { harmony.UnpatchSelf(); throw; }
         }
@@ -150,7 +154,10 @@ namespace FlotsamMod
             // Every bunk gets a new descriptor. Cloning the captain gets confusing.
             for (int i = selected; i < Settings.StartingCharacters; i++)
                 spawn.Invoke(agents, new[] { create.Invoke(null, null) });
+            StartingFood.Grant(manager.DeclaringType.Assembly);
         }
+
+        private static void FeedTutorial() => StartingFood.Grant(manager.DeclaringType.Assembly);
 
         // TutorialScenario already spawns its scripted profiles first and fills
         // remaining slots randomly. Change this one read, never the shared asset.
@@ -167,6 +174,100 @@ namespace FlotsamMod
                 yield return new CodeInstruction(OpCodes.Ldc_I4, Settings.StartingCharacters);
             }
             if (reads != 1) throw new InvalidOperationException("Tutorial starting count changed");
+        }
+    }
+
+    // Epic 1.0.1f10 TownheartSelector.InitializeTownheart and
+    // ScenarioBase.SpawnTownheartAndStartingResources read the same resource list.
+    // Grant the bonus AFTER those loops. Changing the shared asset would grow
+    // the pantry again every time the player started a new town.
+    internal static class StartingFood
+    {
+        internal static Action<string> Log;
+        private static object owner, food, sample;
+        private static PropertyInfo current;
+        private static MethodInfo store, spaces;
+        private static int remaining;
+        private static DateTime nextCheck;
+
+        internal static void Grant(Assembly game)
+        {
+            Clear();
+            int bonus = 2 * Math.Max(0, Settings.StartingCharacters - 3);
+            if (bonus == 0) return;
+            try
+            {
+                var settings = AccessTools.Property(game.GetType("GameManager", true), "Settings").GetValue(null);
+                var session = settings.GetType().GetField("SessionSettings").GetValue(settings);
+                var scenario = session.GetType().GetField("StartingScenario").GetValue(session);
+                var resources = (System.Collections.IEnumerable)scenario.GetType().GetField("StartingResources").GetValue(scenario);
+                var itemType = game.GetType("ItemProperties", true);
+                var tags = itemType.GetField("Tags");
+                uint mask = Convert.ToUInt32(Enum.Parse(tags.FieldType, "Food"));
+                // Pick one starter food, even if the scenario contains several.
+                // Checking the Food flag avoids treating water as a meal.
+                foreach (var entry in resources)
+                {
+                    if (entry == null || (int)entry.GetType().GetField("Amount").GetValue(entry) <= 0) continue;
+                    var candidate = entry.GetType().GetField("ItemProperties").GetValue(entry);
+                    if (candidate == null || (Convert.ToUInt32(tags.GetValue(candidate)) & mask) == 0) continue;
+                    food = candidate;
+                    break;
+                }
+                if (food == null) { Log?.Invoke("No food found in starting supplies. Bonus skipped."); return; }
+                var community = game.GetType("Community", true);
+                current = AccessTools.Property(community, "PlayerCommunity");
+                owner = current.GetValue(null);
+                var item = game.GetType("Item", true);
+                sample = Activator.CreateInstance(item, food);
+                spaces = community.GetMethod("ReturnAvailableStorages", new[] { item });
+                store = community.GetMethod("SpawnItemToAvailableStorage", new[] { itemType });
+                remaining = bonus;
+                Deliver();
+                Log?.Invoke($"Starting food added = {bonus - remaining}, awaiting storage = {remaining}");
+            }
+            catch (Exception e) { Stop(e); }
+        }
+
+        // SpawnItemToAvailableStorage logs a game error when full. Probe first,
+        // then retry only the outstanding amount in this exact community.
+        private static void Deliver()
+        {
+            while (remaining > 0)
+            {
+                var available = (System.Collections.ICollection)spaces.Invoke(owner, new[] { sample });
+                if (available.Count == 0 || !(bool)store.Invoke(owner, new[] { food }))
+                {
+                    nextCheck = DateTime.UtcNow.AddSeconds(3);
+                    return;
+                }
+                remaining--;
+            }
+            Clear();
+        }
+
+        internal static void Retry()
+        {
+            if (remaining == 0 || DateTime.UtcNow < nextCheck) return;
+            try
+            {
+                if (!ReferenceEquals(owner, current.GetValue(null))) { Clear(); return; }
+                Deliver();
+                if (remaining == 0) Log?.Invoke("All remaining starting food delivered.");
+            }
+            catch (Exception e) { Stop(e); }
+        }
+
+        private static void Stop(Exception e)
+        {
+            Clear();
+            Log?.Invoke("Starting food delivery stopped. " + e.GetBaseException().Message);
+        }
+
+        private static void Clear()
+        {
+            owner = food = sample = null;
+            remaining = 0;
         }
     }
 

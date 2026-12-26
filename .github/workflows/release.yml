@@ -20,12 +20,12 @@ jobs:
           test "v$version" = "${GITHUB_REF_NAME%-gameplay}"
           echo "VERSION=$version" >> "$GITHUB_ENV"
           dotnet build -c Release
-          cp bin/Release/net472/FlotsamMod.dll "FlotsamMod-$version.dll"
+          test -f bin/Release/net472/FlotsamMod.dll
       - name: Publish preview
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease \
             --title "Flotsam Mod $VERSION — Gameplay" \
-            --notes "Windows Mono gameplay build. Female-only drifters are enabled by default. Saves use UserData/FlotsamMod/Saves. Replace the old DLL. Set StartingCharacters in UserData/FlotsamMod.cfg to a total of 3–100 (default 3). Extra crew join when you press Start. Existing saves keep their crew count. See the [installation instructions](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/GUIDE.md) and [changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md). In-game verification pending." \
-            "FlotsamMod-$VERSION.dll"
+            --notes "Windows Mono gameplay build. Female-only drifters are enabled by default. Saves use UserData/FlotsamMod/Saves. Remove previous versioned DLLs and install FlotsamMod.dll. Each starting drifter above three adds two food items. Set StartingCharacters in UserData/FlotsamMod.cfg to a total of 3–100 (default 3). Extra crew join when you press Start. Existing saves keep their crew count. See the [installation instructions](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/GUIDE.md) and [changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md). In-game verification pending." \
+            "bin/Release/net472/FlotsamMod.dll"

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.1.2 — Extra starting food and a fixed DLL name
+
+1. Traced starting supplies to TownheartSelector.InitializeTownheart and ScenarioBase.SpawnTownheartAndStartingResources in Epic 1.0.1f10. Both use StartingResources. Editing its shared amounts could compound across new games or displace original supplies.
+2. After normal or tutorial crew creation, grant two extra items for every starting drifter above three. Pick one positive-quantity Food entry using Item.Tags so a mix of food types does not multiply the bonus. No extra config entry is needed. Loading a save and rescuing people do not run the grant.
+3. Community.SpawnItemToAvailableStorage reports an error when full. Check ReturnAvailableStorages first, retry outstanding items every three seconds and discard the pending count when the community changes. Only delivered food is saved. Log missing food and delivery errors without interrupting startup.
+4. Publish FlotsamMod.dll and display FlotsamMod in MelonLoader. Keep the four-part number in the GitHub tag and assembly, file and product versions. Turn off the SDK revision suffix so Windows shows 0.0.1.2 without a commit hash. Remove previously numbered DLLs when upgrading.
+5. Simulated normal and tutorial starts, multiple food entries, limited storage, retries, a community change and crews of 3, 4, 6, 7, 10 and 100. Checked the Windows version resource. Actual inventory behavior in Flotsam remains unverified.
+
 ## 0.0.1.1 — Configurable starting crew
 
 1. Added `StartingCharacters = 3` to `UserData/FlotsamMod.cfg`. This is the total, including the three editable drifters. The old parser returned as soon as it found FemaleOnly. It now reads both settings in either order and appends a missing crew setting once without replacing existing comments or preferences.

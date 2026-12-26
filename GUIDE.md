@@ -1,10 +1,10 @@
 # Flotsam Mod
 
-**0.0.1.1 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.1.2 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.1/FlotsamMod-0.0.1.1.dll) · [Changelog](CHANGELOG.md)
+[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.2/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
-**Remove the old DLL before installing this one.** Keep the existing config and mod save folder. Back up your saves before testing.
+**Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
 
 **Base game only. The maintainer does not own the DLC.** DLC content and compatibility have not been tested.
 
@@ -19,7 +19,7 @@
 2. This DLL targets Unity Mono. Check for `Flotsam_Data\Managed\Assembly-CSharp.dll`. If you see `GameAssembly.dll` and `il2cpp_data` instead, stop here. That layout needs a separately verified IL2CPP build.
 3. Install the [Microsoft Visual C++ 2015–2022 redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) for the game's architecture. Use the official [MelonLoader installer](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.5), select `Flotsam.exe` and install 0.7.5, the recommended loader here (compiled against the 0.7.3 API). See the [loader instructions](https://github.com/LavaGang/MelonLoader#readme) for prerequisites and troubleshooting.
 4. Start Flotsam through Epic, reach the menu, then exit. Confirm that MelonLoader created `Mods` and `MelonLoader\Latest.log` beside the executable. Resolve any loader errors before adding the mod.
-5. Place one copy of `FlotsamMod-0.0.1.1.dll` in `Mods`. Published builds belong under [Releases](https://github.com/Smario9000/Flotsam-Mod/releases). Remove older copies first. To uninstall, close the game and remove the mod DLL.
+5. Place one copy of `FlotsamMod.dll` in `Mods`. Published builds belong under [Releases](https://github.com/Smario9000/Flotsam-Mod/releases). Remove older copies first. To uninstall, close the game and remove the mod DLL.
 6. Relaunch and check `MelonLoader\Latest.log` for **Save folder =** and **StartingCharacters =** before playing. If setup fails or the folder points elsewhere, exit without saving. Check folder permissions and the game version.
 
 ## Configuration
@@ -35,7 +35,13 @@ StartingCharacters = 3
 
 For six drifters, close Flotsam, set `StartingCharacters = 6`, restart and begin a **new game**. You still customize three drifters. The other three join automatically when you press Start. The tutorial uses its own profile pool and fills remaining slots. Existing saves keep their crew count.
 
-Enter a whole number from 3 through 100. The default is 3. Invalid values fall back to 3. The upper bound guards against typing errors and has not been playtested. Starting supplies and housing stay the same. On upgrade the mod adds the missing setting once, keeping your other edits. Check the effective count in `MelonLoader\Latest.log`.
+Enter a whole number from 3 through 100. The default is 3. Invalid values fall back to 3. The upper bound guards against typing errors and has not been playtested. Starting food scales automatically. Water, materials and housing stay the same. On upgrade the mod adds the missing setting once, keeping your other edits. Check the effective count in `MelonLoader\Latest.log`.
+
+### Starting food
+
+Each starting drifter above three adds two food items. Four drifters get two extra items, six get six and ten get fourteen. This applies to new games and tutorials. Loading a save or rescuing someone later earns no bonus.
+
+The mod uses the first food in the starting supplies. When storage fills, it checks for space every three seconds during that session. Pending food does not survive a reload or a change of community. Look for `Starting food added` in the log. If the scenario has no starter food, the mod logs a warning and skips the bonus.
 
 ### Female-only drifters
 
