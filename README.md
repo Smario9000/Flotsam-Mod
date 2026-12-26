@@ -27,12 +27,3 @@ For a bug report, include the storefront, game and mod versions, loader version,
 ## Build and versioning
 
 With the .NET 8 SDK and NuGet access, run `dotnet build -c Release` from the repository root. Copy only `bin/Release/net472/FlotsamMod.dll` and rename the copy to include the four-part version. The project references MelonLoader at compile time. No game files are required to build.
-
-| Field | When to advance it |
-| --- | --- |
-| X | Full stable milestone. 1.0.0.0 means the planned feature set is complete. |
-| Y | Large feature or repair milestone. 0.1.0.0 means substantial stabilization, with bugs still possible. |
-| Z | Regular stable update with accumulated fixes. The first build is 0.0.1.0. |
-| A | Urgent hotfix to that version, starting with 0.0.1.1. |
-
-Reset lower fields when advancing a higher one. Keep X.Y.Z in MelonInfo and X.Y.Z.A in the project, DLL filename, startup log and release tag. Record the problem, evidence, attempts, fix, tests and open questions in the [changelog](CHANGELOG.md). See [LICENSE](LICENSE) for the MIT license covering this mod.
