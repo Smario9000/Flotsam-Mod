@@ -1,8 +1,8 @@
 # Flotsam Mod
 
-**0.0.1.7 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.1.8 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.7/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.8/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
 **Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
 
@@ -42,7 +42,16 @@ On first launch the mod creates `UserData\FlotsamMod.cfg` beside the game's Mods
 FemaleOnly = true
 StartingCharacters = 3
 TownViewArrowKeys = true
+TownMiniMap = true
 ```
+
+### Town minimap
+
+The minimap sits above the bottom-right toolbar in normal town view. The gold bow points up. The red **N** points north and the number below the chart is your heading clockwise from north. For example, at **E 090°** north is on your left. Rotating the camera does not change the bearing.
+
+Blue water is explored and pale fog follows the main map. Green circles show scouted landmarks and white diamonds show scouted flotsam locations. The chart reads the game's current fog and does not reveal new areas on its own. Movement keeps updating scouting even when the chart is hidden.
+
+Opening a right-side indicator list hides the entire chart. Close the list to bring it back. The minimap also yields to open panels, overlapping indicator buttons and standard tooltips, map transitions and other gameplay modes. It takes no mouse input. Set `TownMiniMap = false` and restart to disable it independently of steering.
 
 ### Steering in town view
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.1.8 — Town minimap and map position handoff
+
+1. Add `TownMiniMap = true` to existing and new configurations. Draw a 320 × 296 chart at 1080p, scaled to the display above the bottom-right toolbar. The read-only chart refreshes up to ten times a second during continuous display. It does not activate the map camera or intercept clicks.
+2. Read the actual DrifterOverview toggles. Its Minimized property stays true in Epic 1.0.1f10 and the default filter value can mean Morale before any click. Hide the chart while any visible filter is selected, including Homeless, health alerts and radio messages. Check for overlapping buttons and standard tooltip bounds, open panels, loading, hidden HUD and map transitions. Repaint from fresh data when the corner clears.
+3. Use the Townheart rotation and WorldMapCompassPoint's serialized north rotation. Keep the bow up, rotate the compass and locations around it and show a numeric heading. The map border defines north as positive Z if the compass point is missing.
+4. Read WorldMapFogOfWar's live vertex colors with tile offsets and the two triangles per grid cell. Keep missing areas fogged. Only show scouted landmark and flotsam markers outside opaque fog. Town steering continues to call WorldMap.UpdateScouting after travel even when the minimap is hidden. No additional discovery or save file is needed.
+5. Address a reported snap back to an earlier location on opening the map. WorldMapTownheart.Teleport passed a 3D transform to a 2D body. The game's initialization uses X and Z and a negated yaw. Refresh the marker before map camera setup and synchronize the rigidbody, cached position and distance after the map physics component enables. Clear the old mouse target. Preserve turns made without travel when returning to town, leaving normal landmark landing adjustments to the game.
+6. Simulated a nonzero Z coordinate, a turn, reopening the map, the distance counter, ten overview toggles, heading offsets, fog changes and marker filtering. The Windows build checks the update helper. In-game physics timing, HUD layout and fog appearance on Epic still need playtesting. Back up your save before testing travel.
+
 ## 0.0.1.7 — Browse the full starting crew and verify updates
 
 1. Previously, a player starting with eight drifters could only customize three. The other five were generated during confirmation. Generate those five when CharacterSelector.Initialize finishes so every drifter can be reviewed before starting.

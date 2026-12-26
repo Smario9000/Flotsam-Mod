@@ -27,7 +27,15 @@ namespace FlotsamMod
             blockedFlags = Enum.Parse(flags, "BlockCursorContext, BlockCameraInput, BlockDPadInput, RestrictUINavigation");
             // WorldMapManager handles the toggle in both views. The map's own
             // FixedUpdate is asleep while we're looking at the actual town.
-            new HarmonyLib.Harmony("Smario9000.FlotsamMod.Steering").Patch(
+            var hooks = new HarmonyLib.Harmony("Smario9000.FlotsamMod.Steering");
+            var map = game.GetType("WorldMap", true);
+            hooks.Patch(AccessTools.DeclaredMethod(map, "Activate"),
+                prefix: new HarmonyMethod(typeof(TownSteering), nameof(BeforeMap)));
+            hooks.Patch(AccessTools.DeclaredMethod(game.GetType("WorldMapTownheartPhycis2D", true), "OnEnable"),
+                postfix: new HarmonyMethod(typeof(TownSteering), nameof(Ready)));
+            hooks.Patch(AccessTools.DeclaredMethod(map, "Deactivate"),
+                postfix: new HarmonyMethod(typeof(TownSteering), nameof(ReturnToTown)));
+            hooks.Patch(
                 AccessTools.DeclaredMethod(game.GetType("WorldMapManager", true), "Update"),
                 postfix: new HarmonyMethod(typeof(TownSteering), nameof(AfterUpdate)));
         }
@@ -38,6 +46,57 @@ namespace FlotsamMod
         private static object Call(object obj, string name, params object[] args) =>
             AccessTools.Method(obj as Type ?? obj.GetType(), name, AccessTools.GetTypes(args))
                 .Invoke(obj is Type ? null : obj, args);
+
+        // Epic's Teleport passes a 3D transform to a 2D body. A raw XY cast
+        // loses world Z. OnEnable then queues MovePosition, which may take a
+        // physics tick and count the correction as additional travel.
+        private static object pendingMap;
+        private static void BeforeMap(object __instance)
+        {
+            if (!ReferenceEquals(pendingMap, __instance)) return;
+            try
+            {
+                var world = Field(__instance, "_world");
+                Call(Get(__instance, "Townheart"), "Teleport", Get(world, "TownheartWorldPosition"),
+                    Get(world, "TownheartRotation"));
+            }
+            catch (Exception e) { warn("Map marker sync failed. " + e.GetBaseException()); }
+        }
+
+        private static void Ready(object __instance)
+        {
+            if (pendingMap == null || !ReferenceEquals(Field(__instance, "_worldMap"), pendingMap)) return;
+            try
+            {
+                var world = Field(pendingMap, "_world");
+                var p = (Vector3)Get(world, "TownheartWorldPosition");
+                var q = (Quaternion)Get(world, "TownheartRotation");
+                var xy = new Vector2(p.x, p.z);
+                var body = Field(__instance, "_rigidbody");
+                Call(__instance, "StopMouseMovement");
+                AccessTools.Property(body.GetType(), "position").SetValue(body, xy);
+                AccessTools.Property(body.GetType(), "rotation").SetValue(body, -q.eulerAngles.y);
+                AccessTools.Field(__instance.GetType(), "_position").SetValue(__instance, xy);
+                AccessTools.Property(__instance.GetType(), "DistanceMoved").SetValue(__instance, 0f);
+                pendingMap = null;
+            }
+            catch (Exception e) { warn("Map physics sync failed. " + e.GetBaseException()); }
+        }
+
+        private static void ReturnToTown(object __instance)
+        {
+            try
+            {
+                // Deactivate normally commits movement and adjusts the landing
+                // position near islands. A turn without travel skips that path.
+                if ((float)Field(__instance, "_distanceMoved") != 0f) return;
+                var world = Field(__instance, "_world");
+                var q = ((Component)Get(__instance, "Townheart")).transform.rotation;
+                if (Quaternion.Angle(q, (Quaternion)Get(world, "TownheartRotation")) > .01f)
+                    Call(world, "RepositionTownheart", Get(world, "TownheartWorldPosition"), q, 0f);
+            }
+            catch (Exception e) { warn("Town heading sync failed. " + e.GetBaseException()); }
+        }
 
         private static void AfterUpdate(object __instance)
         {
@@ -107,6 +166,7 @@ namespace FlotsamMod
             // World.RepositionTownheart sends TownheartMoved to the game's
             // listeners. Keep the map marker in sync before the next map open.
             if (!(bool)Call(world, "RepositionTownheart", end, rotation, distance)) return;
+            pendingMap = map;
             if (distance > 0) Call(motor, "ConsumeEnergy", distance);
             Call(heart, "Teleport", end, rotation);
             if (distance > 0)

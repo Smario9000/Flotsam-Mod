@@ -22,7 +22,7 @@ namespace FlotsamMod
             Updater.Tick();
         }
 
-        public override void OnGUI() { CrewBrowser.Draw(); Updater.Draw(); }
+        public override void OnGUI() { CrewBrowser.Draw(); Updater.Draw(); MiniMap.Draw(); }
 
         public override void OnInitializeMelon()
         {
@@ -51,6 +51,12 @@ namespace FlotsamMod
                     catch (Exception e) { LoggerInstance.Warning("Town steering unavailable. " + e); }
                 }
                 LoggerInstance.Msg("StartingCharacters = " + Settings.StartingCharacters);
+                LoggerInstance.Msg("TownMiniMap = " + Settings.TownMiniMap);
+                if (Settings.TownMiniMap)
+                {
+                    try { MiniMap.Install(game, message => LoggerInstance.Warning(message)); }
+                    catch (Exception e) { LoggerInstance.Warning("Minimap unavailable. " + e); }
+                }
                 Updater.ConfirmStartup(data);
             }
             catch (Exception error)
@@ -64,6 +70,8 @@ namespace FlotsamMod
     {
         internal static int StartingCharacters { get; private set; }
         internal static bool TownViewArrowKeys { get; private set; }
+        internal static bool TownMiniMap { get; private set; }
+        private const string MapDefault = "# Show the compass and explored waters in town view.\nTownMiniMap = true\n";
         private const string KeysDefault = "# Experimental arrow controls in normal town view.\nTownViewArrowKeys = true\n";
         private const string CrewDefault = "# Total crew for new games (3-100). Scroll to edit extra crew.\nStartingCharacters = 3\n";
 
@@ -75,7 +83,8 @@ namespace FlotsamMod
                 File.WriteAllText(file, "# Restart after editing.\nFemaleOnly = true\n" + CrewDefault);
 
             bool? female = null;
-            bool hasCrew = false, hasKeys = false;
+            bool hasCrew = false, hasKeys = false, hasMap = false;
+            TownMiniMap = true;
             TownViewArrowKeys = true;
             StartingCharacters = 3;
             foreach (string raw in File.ReadLines(file))
@@ -85,6 +94,11 @@ namespace FlotsamMod
                 string key = pair[0].Trim(), value = pair[1].Trim();
                 if (key.Equals("FemaleOnly", StringComparison.OrdinalIgnoreCase)
                     && bool.TryParse(value, out bool enabled)) female = enabled;
+                if (key.Equals("TownMiniMap", StringComparison.OrdinalIgnoreCase))
+                {
+                    hasMap = true;
+                    TownMiniMap = bool.TryParse(value, out bool map) && map;
+                }
                 if (key.Equals("TownViewArrowKeys", StringComparison.OrdinalIgnoreCase))
                 {
                     hasKeys = true;
@@ -96,9 +110,9 @@ namespace FlotsamMod
             }
             // Append once to older configs. A read-only file should never prevent
             // save redirection or silently switch players to the vanilla library.
-            if (!hasCrew || !hasKeys)
+            if (!hasCrew || !hasKeys || !hasMap)
             {
-                try { File.AppendAllText(file, "\n" + (hasCrew ? "" : CrewDefault) + (hasKeys ? "" : KeysDefault)); }
+                try { File.AppendAllText(file, "\n" + (hasCrew ? "" : CrewDefault) + (hasKeys ? "" : KeysDefault) + (hasMap ? "" : MapDefault)); }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
                     MelonLogger.Warning("Could not append missing settings. Using defaults. " + e.Message);

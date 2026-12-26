@@ -1,0 +1,221 @@
+using System;
+using System.Collections;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+
+namespace FlotsamMod
+{
+    internal static class MiniMap
+    {
+        private static Type manager, ui, loading, tooltip;
+        private static Behaviour overview;
+        private static Behaviour[] buttons;
+        private static PropertyInfo selected, scout, position, enabled, located;
+        private static object scouted;
+        private static Action<string> warn;
+        private static Texture2D image;
+        private static readonly Chart chart = new Chart();
+        private static float next, nextWarning, retry;
+        private static bool ready, visible;
+        private static object lastWorld;
+        private static readonly Vector3[] corners = new Vector3[4];
+
+        internal static void Install(Assembly game, Action<string> logger)
+        {
+            warn = logger;
+            manager = game.GetType("GameManager", true);
+            ui = game.GetType("UIManager", true);
+            loading = game.GetType("LoadingScreen", true);
+            tooltip = game.GetType("TooltipPanel", true);
+            var spawner = game.GetType("ISpawner", true);
+            scout = spawner.GetProperty("ScoutingState");
+            scouted = Enum.Parse(scout.PropertyType, "Scouted");
+            position = spawner.GetProperty("WorldPosition");
+            enabled = game.GetType("LandmarkSpawner", true).GetProperty("Enabled");
+            located = game.GetType("PointOfInterestSpawner", true).GetProperty("HasPosition");
+            new HarmonyLib.Harmony("Smario9000.FlotsamMod.Map").Patch(
+                AccessTools.DeclaredMethod(game.GetType("DrifterOverview", true), "Awake"),
+                postfix: new HarmonyMethod(typeof(MiniMap), nameof(OverviewReady)));
+            ready = true;
+        }
+
+        private static object Field(object o,string name) =>
+            AccessTools.Field(o as Type ?? o.GetType(),name).GetValue(o is Type ? null : o);
+        private static object Get(object o,string name) =>
+            AccessTools.Property(o as Type ?? o.GetType(),name).GetValue(o is Type ? null : o);
+
+        // DrifterOverview.Minimized stays true in this build. Filter defaults
+        // to Morale even before a click. Use the actual Toggle states instead.
+        private static void OverviewReady(Behaviour __instance)
+        {
+            try
+            {
+                overview = __instance;
+                var entries = (Array)Field(overview, "_toggles");
+                buttons = new Behaviour[entries.Length];
+                for (int i=0; i<entries.Length; ++i)
+                {
+                    var toggle = (Behaviour)Field(entries.GetValue(i),"Toggle");
+                    buttons[i] = toggle;
+                    if (toggle) selected = AccessTools.Property(toggle.GetType(),"isOn");
+                }
+            }
+            catch (Exception e) { ready = false; warn("Indicator detection failed. " + e.GetBaseException()); }
+        }
+
+        private static bool Overlap(Transform element, Canvas canvas, Rect area)
+        {
+            if (!(element is RectTransform rect) || !element.gameObject.activeInHierarchy) return false;
+            rect.GetWorldCorners(corners);
+            var cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            var lo = RectTransformUtility.WorldToScreenPoint(cam, corners[0]);
+            var hi = RectTransformUtility.WorldToScreenPoint(cam, corners[2]);
+            return area.Overlaps(new Rect(lo.x, Screen.height-hi.y, hi.x-lo.x, hi.y-lo.y));
+        }
+
+        private static bool IndicatorsOpen()
+        {
+            if (!overview || !overview.isActiveAndEnabled || buttons == null) return true;
+            foreach (var button in buttons)
+                if (button && button.gameObject.activeInHierarchy && (bool)selected.GetValue(button)) return true;
+            return false;
+        }
+
+        private static bool Clear(Canvas canvas, Rect area)
+        {
+            if (IndicatorsOpen()) return false;
+            foreach (var button in buttons)
+                if (button && button.gameObject.activeInHierarchy &&
+                    Overlap(button.transform, canvas, area)) return false;
+            var panel = Get(tooltip,"Instance") as Behaviour;
+            if (panel && panel.isActiveAndEnabled)
+            {
+                var tip = Field(panel,"_tooltipObject") as GameObject;
+                if (tip && Overlap(tip.transform,canvas,area)) return false;
+            }
+            return true;
+        }
+
+        private static bool CanShow(object map, object hud)
+        {
+            return map is Behaviour view && view && !view.isActiveAndEnabled &&
+                !(bool)Get(loading,"IsLoading") && Get(ui,"State").ToString()=="Normal" &&
+                !(bool)Field(map,"_isChangingState") && ((ICollection)Get(hud,"OpenPanels")).Count==0;
+        }
+
+        internal static void Draw()
+        {
+            if (!ready || Event.current.type != EventType.Repaint || Time.unscaledTime < retry) return;
+            try
+            {
+                var hud = Field(manager,"UIManager") as Behaviour;
+                var controller = Field(manager,"WorldMapManager") as Behaviour;
+                if (!hud || !controller || !controller.isActiveAndEnabled) { visible=false; return; }
+                var map = Field(controller,"WorldMap");
+                if (!CanShow(map,hud)) { visible=false; return; }
+                var canvas = (Canvas)Get(hud,"Canvas");
+                if (!canvas || !canvas.isActiveAndEnabled) { visible=false; return; }
+                float s = Mathf.Min(Screen.width/1920f,Screen.height/1080f);
+                float margin = Mathf.Max(52*s, 48*canvas.scaleFactor);
+                var area = new Rect(Screen.width-330*s,Screen.height-margin-Chart.Height*s,320*s,Chart.Height*s);
+                if (!Clear(canvas,area)) { visible=false; return; }
+                var world = Field(map,"_world");
+                if (world == null) { visible=false; return; }
+                if (!visible || !image || Time.unscaledTime >= next || !ReferenceEquals(lastWorld,world))
+                {
+                    visible = false;
+                    if (!Refresh(map,world)) { retry = Time.unscaledTime + .25f; return; }
+                    lastWorld=world;
+                    next = Time.unscaledTime + .1f;
+                    visible = true;
+                }
+                Paint(area,s);
+            }
+            catch (Exception e)
+            {
+                visible=false;
+                retry = Time.unscaledTime + 1;
+                if (Time.unscaledTime < nextWarning) return;
+                nextWarning = Time.unscaledTime + 30;
+                warn("Minimap hidden. " + e.GetBaseException());
+            }
+        }
+
+        private static bool Refresh(object map, object world)
+        {
+            var center = (Vector3)Get(world,"TownheartWorldPosition");
+            var forward = (Quaternion)Get(world,"TownheartRotation") * Vector3.forward;
+            // WorldMapCompassPoint.LateUpdate applies this serialized world
+            // rotation. Reading transform.forward alone can pick up camera yaw.
+            var northPoint = Field(Get(map,"Compass"),"_north") as Component;
+            // WorldMapBorder places the northern edge at world Z maximum.
+            var north = northPoint ? (Quaternion)Field(northPoint,"_rotation") * Vector3.forward : Vector3.forward;
+            chart.Orient(center.x,center.z,forward.x,forward.z,north.x,north.z);
+            chart.Grids.Clear();
+            foreach (var tile in (IEnumerable)Field(map,"_tiles"))
+            {
+                var fog = Field(tile,"_fogOfWar") as Behaviour;
+                if (!fog || (bool)Field(fog,"_isPadding")) continue;
+                var vertices = (Vector3[])Field(fog,"_vertices");
+                var colors = (Color[])Field(fog,"_colors");
+                if (vertices == null || vertices.Length == 0 || colors == null || colors.Length != vertices.Length) continue;
+                var origin = (Vector3)Field(fog,"_position") + vertices[0];
+                chart.Grids.Add(new FogGrid { X=origin.x, Z=origin.z,
+                    Columns=(int)Field(fog,"_vertexColumnCount"), Rows=(int)Field(fog,"_vertexRowCount"),
+                    StepX=(int)Get(fog,"TileSizeX"), StepZ=(int)Get(fog,"TileSizeZ"), Colors=colors });
+            }
+            if (chart.Grids.Count == 0) return false;
+            chart.Background();
+            foreach (var tile in (IEnumerable)Get(world,"Tiles"))
+            {
+                Markers((IEnumerable)Get(tile,"PointsOfInterest"),false);
+                Markers((IEnumerable)Get(tile,"Landmarks"),true);
+            }
+            chart.Finish();
+            if (!image)
+                image = new Texture2D(Chart.Width,Chart.Height,TextureFormat.RGBA32,false)
+                    { hideFlags=HideFlags.HideAndDontSave, wrapMode=TextureWrapMode.Clamp };
+            image.SetPixels32(chart.Pixels);
+            image.Apply(false,false);
+            return true;
+        }
+
+        private static void Markers(IEnumerable spawners,bool land)
+        {
+            foreach (var item in spawners)
+            {
+                if (item == null || !scouted.Equals(scout.GetValue(item)) ||
+                    !(bool)(land ? enabled : located).GetValue(item)) continue;
+                var p = (Vector3)position.GetValue(item);
+                chart.Mark(p.x,p.z,land,true);
+            }
+        }
+
+        private static GUIStyle label;
+        private static readonly string[] directions = {"N","E","S","W"};
+        private static void Paint(Rect area,float s)
+        {
+            // Draw only on repaint. No invisible button over the town.
+            GUI.DrawTexture(area,image);
+            if (label == null) label = new GUIStyle(GUI.skin.label)
+                { alignment=TextAnchor.MiddleCenter, fontStyle=FontStyle.Bold, padding=new RectOffset() };
+            float x=chart.NorthX, y=chart.NorthY;
+            for (int i=0;i<4;i++)
+            {
+                Text(area,s,Chart.CX+122*x,Chart.CY+122*y,directions[i],15,i==0);
+                float old=x; x=-y; y=old;
+            }
+            Text(area,s,71,273,"Landmark",14,false);
+            Text(area,s,160,273,chart.Heading,17,false);
+            Text(area,s,273,273,"Flotsam",14,false);
+        }
+
+        private static void Text(Rect area,float scale,float x,float y,string text,int size,bool north)
+        {
+            label.fontSize = Mathf.Max(9,Mathf.RoundToInt(scale*size));
+            label.normal.textColor = north ? new Color(1,.51f,.36f) : Color.white;
+            GUI.Label(new Rect(area.x+(x-44)*scale,area.y+(y-12)*scale,88*scale,24*scale),text,label);
+        }
+    }
+}

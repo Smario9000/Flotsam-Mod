@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
-    <Version>0.0.1.7</Version>
+    <Version>0.0.1.8</Version>
     <InformationalVersion>$(Version)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AssemblyVersion>$(Version)</AssemblyVersion>
@@ -15,6 +15,12 @@
     <Compile Include="Updater.cs" />
     <Compile Include="TownSteering.cs" />
     <Compile Include="CrewBrowser.cs" />
+    <Compile Include="MiniMap.cs" />
+    <Compile Include="Chart.cs" />
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="System.Runtime.Serialization" />
     <ProjectReference Include="Installer/Installer.csproj" ReferenceOutputAssembly="false" Private="false" />
     <EmbeddedResource Include="Installer/bin/$(Configuration)/net472/FlotsamMod.Installer.exe" LogicalName="FlotsamMod.Installer.exe" />

@@ -16,3 +16,5 @@
 !/Installer/Test-Update.ps1
 !/TownSteering.cs
 !/CrewBrowser.cs
+!/MiniMap.cs
+!/Chart.cs
