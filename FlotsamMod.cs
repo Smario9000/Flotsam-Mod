@@ -31,6 +31,8 @@ namespace FlotsamMod
                 LoggerInstance.Msg("Save folder = " + Saves.Root);
                 if (female) Drifters.Install(game);
                 LoggerInstance.Msg("FemaleOnly = " + female);
+                StartingCrew.Install(game);
+                LoggerInstance.Msg("StartingCharacters = " + Settings.StartingCharacters);
             }
             catch (Exception error)
             {
@@ -41,21 +43,130 @@ namespace FlotsamMod
 
     internal static class Settings
     {
+        internal static int StartingCharacters { get; private set; }
+        private const string CrewDefault = "# Total crew for new games (3-100). Extras join after selection.\nStartingCharacters = 3\n";
+
         internal static bool Read(string data)
         {
             Directory.CreateDirectory(data);
             string file = Path.Combine(data, "FlotsamMod.cfg");
             if (!File.Exists(file))
-                File.WriteAllText(file, "# Change to false for normal drifter generation. Restart after editing.\nFemaleOnly = true\n");
+                File.WriteAllText(file, "# Restart after editing.\nFemaleOnly = true\n" + CrewDefault);
+
+            bool? female = null;
+            bool hasCrew = false;
+            StartingCharacters = 3;
             foreach (string raw in File.ReadLines(file))
             {
-                var pair = raw.Split('#')[0].Split('=');
-                if (pair.Length == 2 && pair[0].Trim().Equals("FemaleOnly", StringComparison.OrdinalIgnoreCase)
-                    && bool.TryParse(pair[1].Trim(), out bool enabled)) return enabled;
+                var pair = raw.Split('#')[0].Split(new[] { '=' }, 2);
+                if (pair.Length != 2) continue;
+                string key = pair[0].Trim(), value = pair[1].Trim();
+                if (key.Equals("FemaleOnly", StringComparison.OrdinalIgnoreCase)
+                    && bool.TryParse(value, out bool enabled)) female = enabled;
+                if (!key.Equals("StartingCharacters", StringComparison.OrdinalIgnoreCase)) continue;
+                hasCrew = true;
+                StartingCharacters = ParseCount(value);
             }
-            // Never send the player back to vanilla saves over a config typo.
-            MelonLogger.Warning("Missing or invalid FemaleOnly. Using false until corrected.");
-            return false;
+            // Append once to older configs. A read-only file should never prevent
+            // save redirection or silently switch players to the vanilla library.
+            if (!hasCrew)
+            {
+                try { File.AppendAllText(file, "\n" + CrewDefault); }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    MelonLogger.Warning("Could not append StartingCharacters. Using 3. " + e.Message);
+                }
+            }
+            if (!female.HasValue) MelonLogger.Warning("Missing or invalid FemaleOnly. Using false until corrected.");
+            return female ?? false;
+        }
+
+        // Guard against accidental giant spawn loops. 100 is a mod safeguard,
+        // not a tested capacity guarantee for the starting raft.
+        internal static int ParseCount(string value) =>
+            int.TryParse(value, out int count) && count >= 3 && count <= 100 ? count : 3;
+    }
+
+    internal static class StartingCrew
+    {
+        private static FieldInfo manager;
+        private static MethodInfo create, spawn;
+
+        internal static void Install(Assembly game)
+        {
+            if (Settings.StartingCharacters == 3) return;
+            var descriptor = game.GetType("AgentDescriptor", true);
+            manager = game.GetType("GameManager", true).GetField("AgentManager");
+            create = descriptor.GetMethod("CreateInstance", Type.EmptyTypes);
+            spawn = manager?.FieldType.GetMethod("SpawnStartingAgent", new[] { descriptor });
+            if (create == null || spawn == null) throw new MissingMethodException("Starting crew API changed");
+
+            var harmony = new HarmonyLib.Harmony("Smario9000.FlotsamMod.StartingCrew");
+            try
+            {
+                harmony.Patch(AccessTools.DeclaredMethod(game.GetType("NewGamePanel", true), "StartGame"),
+                    transpiler: new HarmonyMethod(typeof(StartingCrew), nameof(Normal)));
+                harmony.Patch(AccessTools.DeclaredMethod(game.GetType("PajamaLlama.Flotsam.Narrative.TutorialScenario", true),
+                    "SpawnStartingDrifters"), transpiler: new HarmonyMethod(typeof(StartingCrew), nameof(Tutorial)));
+            }
+            catch { harmony.UnpatchSelf(); throw; }
+        }
+
+        // Epic 1.0.1f10 CharacterSelector.Initialize throws if Inhabitants
+        // differs from the prefab's preview count. Leave that screen alone.
+        // Remember the actual array length, then fill the remaining places after
+        // the preview loop, before projects and NewGamePanelClosed listeners run.
+        internal static IEnumerable<CodeInstruction> Normal(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var selected = generator.DeclareLocal(typeof(int));
+            bool counted = false, spawned = false, filled = false;
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (!(op.operand is MethodInfo method)) continue;
+                if (method.DeclaringType.Name == "CharacterSelector" && method.Name == "get_AgentPreviews"
+                    && method.ReturnType.IsArray)
+                {
+                    yield return new CodeInstruction(OpCodes.Dup);
+                    yield return new CodeInstruction(OpCodes.Ldlen);
+                    yield return new CodeInstruction(OpCodes.Conv_I4);
+                    yield return new CodeInstruction(OpCodes.Stloc, selected);
+                    counted = true;
+                }
+                if (counted && method == spawn) spawned = true;
+                if (spawned && !filled && method.DeclaringType.Name == "Community" && method.Name == "get_PlayerCommunity")
+                {
+                    yield return new CodeInstruction(OpCodes.Ldloc, selected);
+                    yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(StartingCrew), nameof(Fill)));
+                    filled = true;
+                }
+            }
+            if (!filled) throw new InvalidOperationException("New game spawn loop changed");
+        }
+
+        private static void Fill(int selected)
+        {
+            object agents = manager.GetValue(null);
+            // Every bunk gets a new descriptor. Cloning the captain gets confusing.
+            for (int i = selected; i < Settings.StartingCharacters; i++)
+                spawn.Invoke(agents, new[] { create.Invoke(null, null) });
+        }
+
+        // TutorialScenario already spawns its scripted profiles first and fills
+        // remaining slots randomly. Change this one read, never the shared asset.
+        internal static IEnumerable<CodeInstruction> Tutorial(IEnumerable<CodeInstruction> instructions)
+        {
+            int reads = 0;
+            foreach (var op in instructions)
+            {
+                yield return op;
+                if (op.opcode != OpCodes.Ldfld || !(op.operand is FieldInfo field)
+                    || field.DeclaringType.Name != "StartingScenarioProperties" || field.Name != "Inhabitants") continue;
+                reads++;
+                yield return new CodeInstruction(OpCodes.Pop);
+                yield return new CodeInstruction(OpCodes.Ldc_I4, Settings.StartingCharacters);
+            }
+            if (reads != 1) throw new InvalidOperationException("Tutorial starting count changed");
         }
     }
 

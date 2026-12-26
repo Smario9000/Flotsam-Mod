@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.1.1 — Configurable starting crew
+
+1. Added `StartingCharacters = 3` to `UserData/FlotsamMod.cfg`. This is the total, including the three editable drifters. The old parser returned as soon as it found FemaleOnly. It now reads both settings in either order and appends a missing crew setting once without replacing existing comments or preferences.
+2. Traced the Epic 1.0.1f10 startup path. StartingScenarioProperties defaults to three, and CharacterSelector.Initialize throws if that number differs from the preview array length. The separate StartingScenario count applies to debug runs. Neither field is a safe global override.
+3. Kept the original cards and rerolls. NewGamePanel.StartGame now counts the selected previews and fills the gap with fresh AgentDescriptor.CreateInstance calls through AgentManager.SpawnStartingAgent before global projects and the panel-close event. This retains the normal spawn placement and respects FemaleOnly.
+4. TutorialScenario uses a separate profile pool. Override its local count so its own routine fills the remaining slots. No patch touches the shared scenario asset, loaded crew counts, rescues or starting resources.
+5. Three leaves both startup methods unpatched. Invalid values and counts outside 3–100 use three. The ceiling protects against accidental large loops. Practical limits depend on the game and available resources.
+6. Offline Harmony tests covered an old config, repeated startup, invalid inputs, the default three, seven distinct characters before project setup and seven tutorial spawns. Existing save-path and gender checks also passed. Windows gameplay and large crews remain unverified.
+
 ## 0.0.1.0 — First gameplay build
 
 The diagnostic and gameplay DLLs share the requested version. Use the `v0.0.1.0-gameplay` release and replace the old DLL. The weather scan has been retired.
