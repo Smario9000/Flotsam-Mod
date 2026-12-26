@@ -1,8 +1,8 @@
 # Flotsam Mod
 
-**0.0.1.3 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.1.4 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.3/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.4/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
 **Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
 
@@ -35,15 +35,15 @@ StartingCharacters = 3
 
 For six drifters, close Flotsam, set `StartingCharacters = 6`, restart and begin a **new game**. You still customize three drifters. The other three join automatically when you press Start. The tutorial uses its own profile pool and fills remaining slots. Existing saves keep their crew count.
 
-Enter a whole number from 3 through 100. The default is 3. Invalid values fall back to 3. The upper bound guards against typing errors and has not been playtested. Starting food scales automatically. Water, materials and housing stay the same. On upgrade the mod adds the missing setting once, keeping your other edits. Check the effective count in `MelonLoader\Latest.log`.
+Enter a whole number from 3 through 100. The default is 3. Invalid values fall back to 3. The upper bound guards against typing errors and has not been playtested. Starting food and fresh water scale automatically. Materials and housing stay the same. On upgrade the mod adds the missing setting once, keeping your other edits. Check the effective count in `MelonLoader\Latest.log`.
 
-### Starting food
+### Starting food and fresh water
 
-Each starting drifter above three adds two food items. Four drifters get two extra items, six get six and ten get fourteen. This applies to new games and tutorials. Loading a save or rescuing someone later earns no bonus.
+Each starting drifter above three adds **two food items and two units of fresh water**. A starting crew of ten gets 14 extra food and 14 extra fresh water. No new setting is required. This applies to new games and tutorials. Loading a save or rescuing someone later earns no bonus.
 
-The mod uses the first food in the starting supplies. The bonus goes directly into the Townheart, even above its current capacity. For example, 50 original items plus 194 food gives 244/100. At 100/100 the Townheart is still full. At 99/100 one ordinary deposit fits. Every three seconds while over capacity, the mod checks for compatible storage and moves unreserved food there up to the excess. It never raises the storage limit.
+The mod uses the first food and looks for fresh water in the starting supplies. It prefers the water name or localization key and falls back to a single drinkable liquid when the name is unavailable. The bonus goes directly into the Townheart, even above its current capacity. For example, 50 original items plus 194 food gives 244/100. At 100/100 the Townheart is still full. At 99/100 one ordinary deposit fits. Every three seconds while over capacity, the mod checks for compatible storage and moves unreserved food or drinks there up to the excess. Water tanks and dry storage track their limits independently. It never raises the storage limit.
 
-The game saves the actual items. On reload, Epic 1.0.1f10 can log an over-capacity exception before restoring them. Back up saves and verify the count after reloading. The mod cannot recover undelivered items from 0.0.1.2. Look for `Starting food added` in the log. If the scenario has no starter food, the mod logs a warning and skips the bonus.
+The game saves the actual items. On reload, Epic 1.0.1f10 can log an over-capacity exception before restoring them. Back up saves and verify the count after reloading. The mod cannot recover undelivered items from 0.0.1.2. Look for `Starting food added` and `Starting fresh water added` in the log. If the mod cannot identify a supply or its destination is missing, it logs the problem and skips that bonus.
 
 ### Female-only drifters
 

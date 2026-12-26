@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.1.4 — Fresh water for larger crews
+
+1. Applied the food rule to fresh water for normal and tutorial starts. Each drifter beyond three gets two of each. Loading a community does not trigger another grant.
+2. Inspected Epic 1.0.1f10's Inventory.ReturnCorrectItemSubInventory. RestoreItem accepts an explicit destination, so ask the game to route each supply before adding it. Prefer a water key or asset name among starting drinks. Use a single drinkable liquid as a fallback and skip ambiguous choices.
+3. Replaced the single tracked container with independent overflow tracking. Withdrawing food cannot open space in a full tank. Compatible new storage can absorb the excess of either supply. A missing tank leaves the food grant intact.
+4. Offline checks included 194 extra units of each supply for 100 drifters, independent capacity limits, simulated reloads, transfer into new tanks and missing supply data. The installed game's starter assets and inventory behavior still need an in-game check.
+
 ## 0.0.1.3 — Temporary Townheart overflow
 
 1. Replaced the in-memory food queue. In 0.0.1.2, leaving a session could lose undelivered rations. The grant now uses Inventory.RestoreItem to place the entire bonus in the Townheart after normal supplies. It keeps the real item count, weight, capacity and inventory notifications.

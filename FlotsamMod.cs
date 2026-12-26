@@ -16,7 +16,7 @@ namespace FlotsamMod
 {
     public sealed class Main : MelonMod
     {
-        public override void OnUpdate() => StartingFood.CheckStorage();
+        public override void OnUpdate() => StartingSupplies.CheckStorage();
 
         public override void OnInitializeMelon()
         {
@@ -33,8 +33,8 @@ namespace FlotsamMod
                 LoggerInstance.Msg("Save folder = " + Saves.Root);
                 if (female) Drifters.Install(game);
                 LoggerInstance.Msg("FemaleOnly = " + female);
-                StartingFood.Log = message => LoggerInstance.Msg(message);
-                StartingFood.Install(game);
+                StartingSupplies.Log = message => LoggerInstance.Msg(message);
+                StartingSupplies.Install(game);
                 StartingCrew.Install(game);
                 LoggerInstance.Msg("StartingCharacters = " + Settings.StartingCharacters);
             }
@@ -155,10 +155,10 @@ namespace FlotsamMod
             // Every bunk gets a new descriptor. Cloning the captain gets confusing.
             for (int i = selected; i < Settings.StartingCharacters; i++)
                 spawn.Invoke(agents, new[] { create.Invoke(null, null) });
-            StartingFood.Grant(manager.DeclaringType.Assembly);
+            StartingSupplies.Grant(manager.DeclaringType.Assembly);
         }
 
-        private static void FeedTutorial() => StartingFood.Grant(manager.DeclaringType.Assembly);
+        private static void FeedTutorial() => StartingSupplies.Grant(manager.DeclaringType.Assembly);
 
         // TutorialScenario already spawns its scripted profiles first and fills
         // remaining slots randomly. Change this one read, never the shared asset.
@@ -179,15 +179,15 @@ namespace FlotsamMod
     }
 
     // Epic 1.0.1f10 Inventory.RestoreItem performs the same bookkeeping as
-    // AddItem, but explicitly permits overflow. Only the one-time food grant
+    // AddItem, but explicitly permits overflow. Only the one-time supply grant
     // gets this privilege. No edits to the prefab, limits or save format.
-    internal static class StartingFood
+    internal static class StartingSupplies
     {
         internal static Action<string> Log;
         private static PropertyInfo town, buildable, inventory, count, capacity, hasRoom, player;
-        private static MethodInfo getStorage, restore, take, add, available, matching;
-        private static object storageType, foodTag;
-        private static object tracked;
+        private static MethodInfo getStorage, hasStorage, route, restore, take, add, available, matching;
+        private static object storageType, liquidType, foodTag, drinkTag, liquidTag;
+        private static readonly HashSet<object> tracked = new HashSet<object>();
         private static DateTime nextCheck;
         private static bool checkLoad;
 
@@ -199,7 +199,13 @@ namespace FlotsamMod
             var kind = game.GetType("SubInventoryType", true);
             var community = game.GetType("Community", true);
             storageType = Enum.Parse(kind, "Storage");
-            foodTag = Enum.Parse(game.GetType("ItemProperties", true).GetField("Tags").FieldType, "Food");
+            liquidType = Enum.Parse(kind, "Liquid");
+            var tags = game.GetType("ItemProperties", true).GetField("Tags").FieldType;
+            foodTag = Enum.Parse(tags, "Food");
+            drinkTag = Enum.Parse(tags, "Drink");
+            liquidTag = Enum.Parse(tags, "Liquid");
+            hasStorage = inv.GetMethod("HasSubInventory", new[] { kind });
+            route = inv.GetMethod("ReturnCorrectItemSubInventory", new[] { item, kind });
             town = game.GetType("Construction", true).GetProperty("Townheart");
             buildable = town.PropertyType.GetProperty("Buildable");
             inventory = buildable.PropertyType.GetProperty("Inventory");
@@ -222,9 +228,9 @@ namespace FlotsamMod
             try
             {
                 h.Patch(AccessTools.DeclaredMethod(sub, "DecreaseItemCount"),
-                    postfix: new HarmonyMethod(typeof(StartingFood), nameof(Withdrawn)));
+                    postfix: new HarmonyMethod(typeof(StartingSupplies), nameof(Withdrawn)));
                 h.Patch(AccessTools.DeclaredMethod(game.GetType("SubInventoryPersistentData", true), "Restore"),
-                    postfix: new HarmonyMethod(typeof(StartingFood), nameof(Loaded)));
+                    postfix: new HarmonyMethod(typeof(StartingSupplies), nameof(Loaded)));
             }
             catch { h.UnpatchSelf(); throw; }
         }
@@ -243,10 +249,10 @@ namespace FlotsamMod
         // Taking one ration from 244/100 should not open a space for more cargo.
         private static void Withdrawn(object __instance)
         {
-            if (!ReferenceEquals(__instance, tracked)) return;
+            if (!tracked.Contains(__instance)) return;
             int extra = Excess(__instance);
             if (extra >= 0) hasRoom.SetValue(__instance, false);
-            if (extra <= 0) tracked = null;
+            if (extra <= 0) tracked.Remove(__instance);
         }
 
         // SubInventoryPersistentData saves all items and restores them regardless
@@ -261,7 +267,32 @@ namespace FlotsamMod
         {
             int bonus = 2 * Math.Max(0, Settings.StartingCharacters - 3);
             if (bonus == 0) return;
+            tracked.Clear();
+            Give(game, bonus, false);
+            Give(game, bonus, true);
+            nextCheck = DateTime.UtcNow.AddSeconds(3);
+        }
+
+        // Item.Tags.Liquid also covers non-drinkable liquids. Prefer the fresh
+        // water asset or localization key, and only infer water when the
+        // scenario has a single drinkable liquid. Never guess between drinks.
+        private static bool IsWater(object candidate)
+        {
+            foreach (string key in new[] { "LocalizedNameTerm", "name" })
+            {
+                string id = candidate.GetType().GetProperty(key)?.GetValue(candidate) as string;
+                if (string.IsNullOrEmpty(id)) continue;
+                id = id.Substring(id.LastIndexOf('/') + 1).Replace("_", "").Replace(" ", "").ToLowerInvariant();
+                if (id == "water" || id.Contains("freshwater") || id.Contains("drinkingwater") || id.Contains("cleanwater"))
+                    return true;
+            }
+            return false;
+        }
+
+        private static void Give(Assembly game, int bonus, bool water)
+        {
             int added = 0;
+            string label = water ? "fresh water" : "food";
             try
             {
                 var settings = AccessTools.Property(game.GetType("GameManager", true), "Settings").GetValue(null);
@@ -269,76 +300,111 @@ namespace FlotsamMod
                 var scenario = session.GetType().GetField("StartingScenario").GetValue(session);
                 var resources = (System.Collections.IEnumerable)scenario.GetType().GetField("StartingResources").GetValue(scenario);
                 var tags = game.GetType("ItemProperties", true).GetField("Tags");
-                object food = null;
+                object supply = null;
+                var drinks = new HashSet<object>();
                 foreach (var entry in resources)
                 {
                     if (entry == null || (int)entry.GetType().GetField("Amount").GetValue(entry) <= 0) continue;
                     var candidate = entry.GetType().GetField("ItemProperties").GetValue(entry);
-                    if (candidate == null || (Convert.ToUInt32(tags.GetValue(candidate)) & Convert.ToUInt32(foodTag)) == 0) continue;
-                    food = candidate;
+                    if (candidate == null) continue;
+                    uint flags = Convert.ToUInt32(tags.GetValue(candidate));
+                    if (!water)
+                    {
+                        if ((flags & Convert.ToUInt32(foodTag)) == 0) continue;
+                    }
+                    else
+                    {
+                        if ((flags & Convert.ToUInt32(drinkTag)) == 0) continue;
+                        if (!IsWater(candidate))
+                        {
+                            if ((flags & Convert.ToUInt32(liquidTag)) != 0) drinks.Add(candidate);
+                            continue;
+                        }
+                    }
+                    supply = candidate;
                     break;
                 }
-                if (food == null) { Log?.Invoke("No starter food found. Bonus skipped."); return; }
+                if (water && supply == null && drinks.Count == 1)
+                    foreach (var only in drinks) supply = only;
+                if (supply == null) { Log?.Invoke($"No unique starter {label} found. Bonus skipped."); return; }
                 var inv = TownInventory();
-                var sub = getStorage.Invoke(inv, new[] { storageType });
                 var item = game.GetType("Item", true);
+                var first = Activator.CreateInstance(item, supply);
+                // Inventory.RestoreItem bypasses routing as well as capacity.
+                // Ask Flotsam where the item belongs before placing it there.
+                var kind = route.Invoke(inv, new[] { first, storageType });
+                if (!(bool)hasStorage.Invoke(inv, new[] { kind }))
+                {
+                    Log?.Invoke($"Townheart lacks {kind} storage. Skipping {label}.");
+                    return;
+                }
+                var sub = getStorage.Invoke(inv, new[] { kind });
                 for (; added < bonus; added++)
-                    restore.Invoke(inv, new[] { Activator.CreateInstance(item, food), sub });
-                tracked = Excess(sub) > 0 ? sub : null;
-                nextCheck = DateTime.UtcNow.AddSeconds(3);
-                Log?.Invoke($"Starting food added = {added}. Townheart = {count.GetValue(sub)}/{capacity.GetValue(sub)}");
+                    restore.Invoke(inv, new[] { added == 0 ? first : Activator.CreateInstance(item, supply), sub });
+                if (Excess(sub) > 0) tracked.Add(sub);
+                Log?.Invoke($"Starting {label} added = {added}. Townheart {kind} = {count.GetValue(sub)}/{capacity.GetValue(sub)}");
             }
-            catch (Exception e) { Log?.Invoke($"Starting food stopped after {added}. " + e.GetBaseException().Message); }
+            catch (Exception e) { Log?.Invoke($"Starting {label} stopped after {added}. " + e.GetBaseException().Message); }
         }
 
         // A new warehouse has its own inventory. Move existing, unreserved
-        // food into compatible spaces, never manufacture another copy.
+        // supplies into compatible spaces, never manufacture another copy.
         internal static void CheckStorage()
         {
-            if ((!checkLoad && tracked == null) || DateTime.UtcNow < nextCheck) return;
+            if ((!checkLoad && tracked.Count == 0) || DateTime.UtcNow < nextCheck) return;
             nextCheck = DateTime.UtcNow.AddSeconds(3);
             try
             {
                 var source = TownInventory();
                 var owner = player.GetValue(null);
-                if (source == null || owner == null) { tracked = null; return; }
-                var sub = getStorage.Invoke(source, new[] { storageType });
+                tracked.Clear();
+                if (source == null || owner == null) return;
                 checkLoad = false;
-                if (sub == null || Excess(sub) <= 0) { tracked = null; return; }
-                tracked = sub;
-                var foods = (System.Collections.IEnumerable)matching.Invoke(sub, new[] { foodTag, null, (object)false });
-                var checkedTypes = new HashSet<object>();
-                foreach (var item in foods)
+                foreach (var kind in new[] { storageType, liquidType })
                 {
-                    if (Excess(sub) <= 0) { tracked = null; break; }
-                    var type = item.GetType();
-                    if (type.GetProperty("MoveToInventory").GetValue(item) != null) continue;
-                    var properties = type.GetField("Properties").GetValue(item);
-                    if (checkedTypes.Contains(properties)) continue;
-                    var destinations = (System.Collections.IEnumerable)available.Invoke(owner, new[] { item });
-                    object target = null;
-                    foreach (var storage in destinations)
-                    {
-                        var candidate = storage.GetType().GetProperty("Inventory").GetValue(storage);
-                        if (candidate != null && !ReferenceEquals(source, candidate)) { target = candidate; break; }
-                    }
-                    if (target == null) { checkedTypes.Add(properties); continue; }
-                    if (take.Invoke(source, new[] { item }) == null) continue;
-                    // A destination can reject an item if its filters changed.
-                    // Return the same item to the original slot in that case.
-                    if (!(bool)add.Invoke(target, new[] { item, storageType }))
-                    {
-                        restore.Invoke(source, new[] { item, sub });
-                        tracked = sub;
-                        checkedTypes.Add(properties);
-                    }
+                    if (!(bool)hasStorage.Invoke(source, new[] { kind })) continue;
+                    var sub = getStorage.Invoke(source, new[] { kind });
+                    if (sub == null || Excess(sub) <= 0) continue;
+                    tracked.Add(sub);
+                    MoveExcess(source, owner, sub, kind.Equals(liquidType) ? drinkTag : foodTag);
                 }
             }
             catch (Exception e)
             {
-                checkLoad = false;
+                checkLoad = true;
                 Log?.Invoke("Storage transfer paused. " + e.GetBaseException().Message);
                 nextCheck = DateTime.UtcNow.AddMinutes(1);
+            }
+        }
+
+        private static void MoveExcess(object source, object owner, object sub, object tag)
+        {
+            var supplies = (System.Collections.IEnumerable)matching.Invoke(sub, new[] { tag, null, (object)false });
+            var checkedTypes = new HashSet<object>();
+            foreach (var item in supplies)
+            {
+                if (Excess(sub) <= 0) { tracked.Remove(sub); break; }
+                var type = item.GetType();
+                if (type.GetProperty("MoveToInventory").GetValue(item) != null) continue;
+                var properties = type.GetField("Properties").GetValue(item);
+                if (checkedTypes.Contains(properties)) continue;
+                var destinations = (System.Collections.IEnumerable)available.Invoke(owner, new[] { item });
+                object target = null;
+                foreach (var storage in destinations)
+                {
+                    var candidate = storage.GetType().GetProperty("Inventory").GetValue(storage);
+                    if (candidate != null && !ReferenceEquals(source, candidate)) { target = candidate; break; }
+                }
+                if (target == null) { checkedTypes.Add(properties); continue; }
+                if (take.Invoke(source, new[] { item }) == null) continue;
+                // A destination can reject an item if its filters changed.
+                // Return the same item to the original slot in that case.
+                if (!(bool)add.Invoke(target, new[] { item, storageType }))
+                {
+                    restore.Invoke(source, new[] { item, sub });
+                    tracked.Add(sub);
+                    checkedTypes.Add(properties);
+                }
             }
         }
     }
