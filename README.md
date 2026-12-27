@@ -1,7 +1,19 @@
-# Flotsam Mod
+# FlotsamMod
 
-[Gameplay installation, config and saves](GUIDE.md) · [Changelog](CHANGELOG.md)
+**0.0.1.10 · Windows gameplay preview** for Flotsam by Pajama Llama Games.
 
-This is where I'm going to put information about how to install my mod and where to get mailing loader and where you can also find the game` type names for weather and the five zone names. It prints up to 30 candidates and a total. A match could be unused code. Zero matches can miss other assemblies, data assets or different naming. A partial scan omits unreadable types. A skipped scan gives no evidence either way.
+[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.10/FlotsamMod.dll) · [Installation and settings](GUIDE.md) · [Changelog](CHANGELOG.md) · [All releases](https://github.com/Smario9000/Flotsam-Mod/releases)
 
-For a bug report, include the storefront, game and mod versions, loader version, steps to reproduce, expected and actual behavior, and relevant log lines. Remove personal paths and identifiers. Keep game files out of issues and commits.
+The mod adds configurable starting crews, food and fresh water, separate mod saves, town steering and a compass minimap. This preview adds momentum, biome boundaries and live resource counts. In-game verification is pending.
+
+## Install
+
+1. Back up your saves. Follow the [Windows guide](GUIDE.md#install-on-windows) to install MelonLoader for the Mono build.
+2. Close the game and put one copy of `FlotsamMod.dll` in `Flotsam/Mods`. Remove previous copies.
+3. Start through Epic. Check `MelonLoader/Latest.log` for `Mod 0.0.1.10`. Edit `UserData/FlotsamMod.cfg` while the game is closed. Mod saves live in `UserData/FlotsamMod/Saves`.
+
+## Compatibility
+
+Targeted at [Epic Games Store 1.0.1f10](https://store.epicgames.com/p/flotsam-266287). [Steam](https://store.steampowered.com/app/821250/Flotsam/) is untested. **Base game only. The maintainer does not own the DLC.** No game files are included.
+
+For feedback, include the storefront, game and mod versions, loader version, steps, expected and actual results and relevant log lines. Remove personal paths and identifiers. See the [steering test](GUIDE.md#checking-town-travel) for what to compare.

@@ -30,6 +30,11 @@ namespace FlotsamMod
         internal const int Width = 320, Height = 296, CX = 160, CY = 133;
         private const int Radius = 110;
         private const float Units = 5f;
+        internal readonly ChartData Data = new ChartData();
+        private readonly int[] above = new int[Width];
+        // Epic 1.0.1f10 WorldRegionType, from None through PollutionBelt.
+        private static readonly int[] Water = { 0x23acd4, 0x27bdd0, 0x409cdc, 0x587fbc,
+            0x489789, 0x26acac, 0x46cde4, 0x6279ad, 0x40afdc, 0x7776a1 };
         internal readonly List<FogGrid> Grids = new List<FogGrid>();
         internal readonly Color32[] Pixels = new Color32[Width*Height];
         internal float NorthX, NorthY;
@@ -64,9 +69,10 @@ namespace FlotsamMod
 
         internal void Background()
         {
+            Array.Clear(above,0,Width);
             for (int row = 0; row < Height; row++)
             {
-                int dy = row-CY;
+                int dy = row-CY, left = 0;
                 for (int col = 0; col < Width; col++)
                 {
                     int dx = col-CX;
@@ -83,12 +89,19 @@ namespace FlotsamMod
                         float fog = Fog(wx,wz);
                         int grid = Math.Abs(wx%100)<3 || Math.Abs(wz%100)<3 ? 12 : 0;
                         int shade = 18*d/(Radius*Radius);
-                        color = new Color32((byte)(35+grid+fog*158),
-                            (byte)(172-shade+grid+fog*(47+shade)),
-                            (byte)(212-shade+grid+fog*(24+shade)),255);
+                        int kind = fog < .98f ? Data.Biome(wx,wz) : 0;
+                        bool border = kind > 0 && ((left > 0 && left != kind) ||
+                            (above[col] > 0 && above[col] != kind));
+                        left = above[col] = kind;
+                        var sea = Paint(Water[kind >= 0 && kind < Water.Length ? kind : 0]);
+                        color = new Color32((byte)((sea.r+grid)*(1-fog)+193*fog),
+                            (byte)((sea.g+grid-shade)*(1-fog)+219*fog),
+                            (byte)((sea.b+grid-shade)*(1-fog)+236*fog),255);
                         if (d > 108*108) color = Foam;
+                        else if (border) color = White;
                         else if (d >= 54*54 && d < 55*55) color = Paint(0x689fb9);
                     }
+                    else above[col] = left = 0;
                     Pixels[(Height-1-row)*Width+col] = color;
                 }
             }
@@ -106,13 +119,21 @@ namespace FlotsamMod
                     if (i*i+j*j<=r*r) Pixels[(Height-1-cy-j)*Width+cx+i]=color;
         }
 
-        internal bool Mark(float wx, float wz, bool land, bool scouted)
+        internal bool Mark(float wx, float wz, bool land, bool scouted, object spawner)
         {
             float dx = wx-x, dz = wz-z;
             if (!scouted || dx*dx+dz*dz > 500*500 || Fog(wx,wz) >= .98f) return false;
             int col = CX+(int)Math.Round((dx*fz-dz*fx)/Units);
             int row = CY-(int)Math.Round((dx*fx+dz*fz)/Units);
-            Symbol(col,row,land);
+            if (land) Symbol(col,row,true);
+            else
+            {
+                var pin = Data.Read(spawner,col,row);
+                if (pin == null) return false;
+                Data.Pins.Add(pin);
+                Disc(col,row,10,pin.Polluted ? Red : Foam);
+                Disc(col,row,8,Ink);
+            }
             return true;
         }
 

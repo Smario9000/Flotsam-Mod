@@ -166,6 +166,7 @@ namespace FlotsamMod
                     StepX=(int)Get(fog,"TileSizeX"), StepZ=(int)Get(fog,"TileSizeZ"), Colors=colors });
             }
             if (chart.Grids.Count == 0) return false;
+            chart.Data.Begin(world,(IEnumerable)Get(world,"Tiles"));
             chart.Background();
             foreach (var tile in (IEnumerable)Get(world,"Tiles"))
             {
@@ -188,7 +189,13 @@ namespace FlotsamMod
                 if (item == null || !scouted.Equals(scout.GetValue(item)) ||
                     !(bool)(land ? enabled : located).GetValue(item)) continue;
                 var p = (Vector3)position.GetValue(item);
-                chart.Mark(p.x,p.z,land,true);
+                try { chart.Mark(p.x,p.z,land,true,item); }
+                catch (Exception e)
+                {
+                    if (Time.unscaledTime < nextWarning) continue;
+                    nextWarning = Time.unscaledTime + 30;
+                    warn("Minimap marker skipped. " + e.GetBaseException());
+                }
             }
         }
 
@@ -200,6 +207,31 @@ namespace FlotsamMod
             GUI.DrawTexture(area,image);
             if (label == null) label = new GUIStyle(GUI.skin.label)
                 { alignment=TextAnchor.MiddleCenter, fontStyle=FontStyle.Bold, padding=new RectOffset() };
+            var mouse = Event.current.mousePosition;
+            float mx = (mouse.x-area.x)/s, my = (mouse.y-area.y)/s;
+            string details = null;
+            foreach (var pin in chart.Data.Pins)
+            {
+                float dx=pin.X-mx, dy=pin.Y-my;
+                if (dx*dx+dy*dy <= 121)
+                    details = details == null ? pin.Description : details+"\n"+pin.Description;
+                if (Math.Abs(pin.X-Chart.CX)>10 || pin.Y-Chart.CY < -15 || pin.Y-Chart.CY > 11)
+                    Text(area,s,pin.X,pin.Y,pin.Code,13,pin.Polluted);
+            }
+            if (details != null)
+            {
+                label.fontSize = Mathf.Max(11,Mathf.RoundToInt(15*s));
+                label.normal.textColor = Color.white;
+                var content = new GUIContent(details);
+                var size = label.CalcSize(content);
+                float w = Mathf.Min(area.x-10,size.x+24), h = size.y+16;
+                var box = new Rect(area.x-w-6,Mathf.Clamp(mouse.y-h/2,0,Screen.height-h),w,h);
+                var old = GUI.color;
+                GUI.color = new Color(.07f,.13f,.23f,.97f);
+                GUI.DrawTexture(box,Texture2D.whiteTexture);
+                GUI.color = old;
+                GUI.Label(box,content,label);
+            }
             float x=chart.NorthX, y=chart.NorthY;
             for (int i=0;i<4;i++)
             {
@@ -208,7 +240,7 @@ namespace FlotsamMod
             }
             Text(area,s,71,273,"Landmark",14,false);
             Text(area,s,160,273,chart.Heading,17,false);
-            Text(area,s,273,273,"Flotsam",14,false);
+            Text(area,s,273,273,"Hover",14,false);
         }
 
         private static void Text(Rect area,float scale,float x,float y,string text,int size,bool north)

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
-    <Version>0.0.1.9</Version>
+    <Version>0.0.1.10</Version>
     <InformationalVersion>$(Version)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AssemblyVersion>$(Version)</AssemblyVersion>
@@ -14,9 +14,20 @@
     <Compile Include="FlotsamMod.cs" />
     <Compile Include="Updater.cs" />
     <Compile Include="TownSteering.cs" />
+    <Compile Include="Helm.cs" />
+    <Compile Include="TownEffects.cs" />
+    <Compile Include="ChartData.cs" />
     <Compile Include="CrewBrowser.cs" />
     <Compile Include="MiniMap.cs" />
     <Compile Include="Chart.cs" />
+    <Reference Include="UnityEngine.AnimationModule">
+      <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.AnimationModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.ParticleSystemModule">
+      <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.ParticleSystemModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="UnityEngine.UIModule">
       <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.UIModule.dll</HintPath>
       <Private>false</Private>

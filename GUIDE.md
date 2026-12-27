@@ -1,8 +1,8 @@
 # Flotsam Mod
 
-**0.0.1.9 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.1.10 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.9/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.10/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
 **Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
 
@@ -51,15 +51,36 @@ TownMiniMap = true
 
 The minimap sits above the bottom-right toolbar in normal town view. The gold bow points up. The red **N** points north and the number below the chart is your heading clockwise from north. For example, at **E 090°** north is on your left. Rotating the camera does not change the bearing.
 
-Blue water is explored and pale fog follows the main map. Green circles show scouted landmarks and white diamonds show scouted flotsam locations. The chart reads the game's current fog and does not reveal new areas on its own. Movement keeps updating scouting even when the chart is hidden.
+Explored biomes have different water colors. White lines separate adjacent biome types. Pale fog, the compass and green landmark symbols use the same discovery and heading rules as before. The chart reads the game's fog and never scouts by itself.
+
+Hover a resource circle to see the item names and remaining quantities. The letter represents the most plentiful item. A coral rim warns of pollution in at least one item. Pollution is inferred from the item name and salvage or consumption values. This is separate from regional water quality.
+
+| Symbol | Resource |
+| --- | --- |
+| S / P | Seaweed / plastic |
+| L / W | Floating wood / wet wood |
+| F / G / N | Flounder / Gobbler / Nibbler |
+| Fi / ? | Other fish / unrecognized item. Hover for the game name. |
+
+Counts include reserved items still at the site. Empty sites disappear and can reappear when stocked. Overlapping markers share a hover readout. A site directly under the bow can still be inspected by hovering there.
 
 Opening a right-side indicator list hides the entire chart. Close the list to bring it back. The minimap also yields to open panels, overlapping indicator buttons and standard tooltips, map transitions and other gameplay modes. It takes no mouse input. Set `TownMiniMap = false` and restart to disable it independently of steering.
 
 ### Steering in town view
 
-Back up your save before trying this experimental control. In normal, unpaused town view, hold **↑** to go forward, **↓** to reverse, **←** to turn left or **→** to turn right. You can steer while driving. Release the arrows to stop issuing steps. The heading follows the yellow boat, independent of camera direction. Map controls stay unchanged.
+Back up your save before trying this experimental control. In normal, unpaused town view, hold **↑** to go forward, **↓** to reverse, **←** to turn left or **→** to turn right. You can steer while driving. Release the arrows to coast. Turning without traveling costs no distance. Your camera controls stay the same. Switching views, pausing, losing focus or encountering a movement lock clears town momentum. Return to Map View for tight maneuvers.
 
-Small steps use engine range and energy. Leaving an interaction area can cancel work as it does when traveling on the map. The map’s physics are inactive in town view, so the mod checks the map boundaries and sweeps the raft’s construction footprints against landmark outlines. If movement stalls, look for `Town steering:` in `MelonLoader/Latest.log` after pressing ↑ or ↓. Each direction or blocking reason is logged when it changes, with repeated messages limited to once every 15 seconds. Use map mode near land or if movement stops. Check your heading and position on the map after trying a short trip in open water. Set `TownViewArrowKeys = false` and restart to disable this feature. If steering encounters an exception it switches off for the session and logs the error.
+Town steering reads the map's movement mode and speed settings, then simulates acceleration and drag while the map body sleeps. It uses the game's energy calculation and checks raft outlines against shorelines. Exact handling and contact with obstacles can differ from Map View. Leaving an interaction area can interrupt work. Set `TownViewArrowKeys = false` and restart to disable town steering.
+
+### Checking town travel
+
+1. Start in open water with a charged battery. Hold ↑, steer through a curve, release, then reverse. Compare the time to get moving and coast to a stop with Map View. Repeat at normal, double and triple speed.
+2. Compare battery use over the same stretch of water with the same town weight. Check whether drifters are charging the battery. Watch for flicker, abrupt jumps or energy use after stopping.
+3. Open the map while coasting. Check position, heading, revealed water and charge. Close it and check again. Test beside an island with a long walkway.
+4. Listen for the existing movement sound. Watch the stern for wake, propeller or hull animation. These visuals require compatible components on the installed town model. Confirm they stop after travel.
+5. Cross a biome line, hover a fish site, collect the last item and check the marker. Compare the location with the main map.
+
+Include `Town physics:`, `Town steering:` and `Town effects:` lines from `MelonLoader/Latest.log` with your results. A zero visual control count means no compatible idle animation or wake was started by the mod. A movement error disables steering for the session.
 
 ### Starting crew
 

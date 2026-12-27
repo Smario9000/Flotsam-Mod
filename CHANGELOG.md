@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.1.10 — Town steering and resource chart preview
+
+1. The 0.0.1.9 footage showed the ocean sliding past the town in jumps. The old control loop repositioned it at most ten times per second and stopped as soon as the key was released. Integrate forward, reverse and turning velocities over elapsed time, with up to 60 world updates per second. Bound long frames so a loading stall cannot launch the town across a bay.
+2. Epic 1.0.1f10's WorldMapTownheartPhycis2D supports MoveTo, Velocity and Force. Its body sleeps while the town is active. Helm reads the selected mode, map speeds, time scale and body settings to approximate its response. MoveTo uses real time, Velocity uses scaled time and Force accounts for mass, damping and the scaled physics interval. Ease instant changes for smoother starts and stops. Leave camera input alone. Exact parity needs a live comparison.
+3. The reported battery flicker coincided with coarse movement steps. Charge Engine.ConsumeEnergy once per accepted displacement including coasting. Keep the game's weight, modifier, energy range and cooldown rules. Do not change the gauge, charging jobs or battery capacity. An independent gauge issue remains possible.
+4. Sweep both raft and island corners between old and new poses so a turn in place also checks walkways. This approximates short arcs with line segments. Stop on blocked movement or view change. Keep the X/Z map handoff and scouting updates. Clear stale map velocity and pending distance to avoid a second charge.
+5. WorldMapTownheart exposes MovingAudio. Play an independent instance during travel and stop it on exit. Check the actual town visual for compatible IsMoving and IsReversing animator controls and stopped wake particle systems. BoatWakeController expects a navigator on a separate boat. Leave it alone. The managed assembly cannot confirm which effects are wired to the town prefab. No forced propeller direction, hull rotation or imported effects.
+6. Sample IRegion in world space under the existing fog. Tint biome types and draw white boundaries in explored water. Cache samples across turns, invalidating when tiles change. Keep landmarks and compass behavior. A private InventoryAuditor reads PointOfInterestSpawner.CountItems so hover totals include mixed and reserved stock. Refresh on the chart cycle, hide zero counts and show replenished sites. Letter codes and pollution indicators are best-effort classifications. Hover uses game item names.
+7. Local checks covered movement profiles at several frame intervals, coasting, charge, reversing, a rotating walkway, position handoff, biome edges, fog, polluted fish, depletion, restocking and existing mod features. These use simulated game objects. See the [in-game checks](GUIDE.md#checking-town-travel) for remaining validation.
+
 ## 0.0.1.9 — Town travel hotfix and starting supply settings
 
 1. A player on 0.0.1.8 could turn in town and travel on the map, but both forward and reverse failed in town. The log confirmed arrow steering was enabled. That build silently discarded blocked steps, so the exact cause in this save remains unconfirmed.

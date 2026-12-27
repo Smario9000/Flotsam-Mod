@@ -18,3 +18,7 @@
 !/CrewBrowser.cs
 !/MiniMap.cs
 !/Chart.cs
+
+!/Helm.cs
+!/TownEffects.cs
+!/ChartData.cs
