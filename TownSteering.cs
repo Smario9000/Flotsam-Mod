@@ -40,6 +40,13 @@ namespace FlotsamMod
             // FixedUpdate is asleep while we're looking at the actual town.
             var hooks = new HarmonyLib.Harmony("Smario9000.FlotsamMod.Steering");
             InstallWaterHooks(game, hooks);
+            try
+            {
+                hooks.Patch(AccessTools.DeclaredMethod(game.GetType("Marker",true),"OnTownheartMoved"),
+                    prefix: new HarmonyMethod(typeof(TownSteering),nameof(BeforeBuoy)),
+                    postfix: new HarmonyMethod(typeof(TownSteering),nameof(AfterBuoy)));
+            }
+            catch (Exception e) { warn("Marker hook unavailable. " + e.Message); }
             var map = game.GetType("WorldMap", true);
             hooks.Patch(AccessTools.DeclaredMethod(game.GetType("WorldMapManager", true), "OnDestroy"),
                 prefix: new HarmonyMethod(typeof(TownSteering), nameof(ClearSession)));
@@ -52,6 +59,46 @@ namespace FlotsamMod
             hooks.Patch(
                 AccessTools.DeclaredMethod(game.GetType("WorldMapManager", true), "Update"),
                 postfix: new HarmonyMethod(typeof(TownSteering), nameof(AfterUpdate)));
+        }
+
+        // Marker.OnTownheartMoved moves a Transform and refreshes its salvage list.
+        // A child PhysicsController may still hold the pre-move rigidbody pose.
+        // Move it by the same horizontal displacement and yaw, retaining its
+        // physics height and tilt. Let the original method do all job updates.
+        private struct BuoyPose
+        {
+            internal Rigidbody body;
+            internal Vector3 root, point;
+            internal Quaternion facing, rotation;
+        }
+        private static bool skipBuoys;
+        private static void BeforeBuoy(Component __instance, out BuoyPose __state)
+        {
+            __state = default;
+            if (!movingTown || skipBuoys || !__instance) return;
+            try
+            {
+                var body = __instance.GetComponentInChildren<Rigidbody>();
+                if (!body) return;
+                var root = __instance.transform;
+                __state = new BuoyPose { body = body, root = root.position, point = body.position,
+                    facing = root.rotation, rotation = body.rotation };
+            }
+            catch (Exception e) { skipBuoys = true; warn("Marker physics unavailable. " + e.Message); }
+        }
+        private static void AfterBuoy(Component __instance, BuoyPose __state)
+        {
+            if (!movingTown || skipBuoys || !__state.body || !__instance) return;
+            try
+            {
+                var root = __instance.transform;
+                var delta = root.rotation * Quaternion.Inverse(__state.facing);
+                var p = root.position + delta * (__state.point - __state.root);
+                p.y = __state.point.y;
+                __state.body.position = p;
+                __state.body.rotation = delta * __state.rotation;
+            }
+            catch (Exception e) { skipBuoys = true; warn("Marker sync unavailable. " + e.Message); }
         }
 
         [ThreadStatic] private static bool movingTown;
@@ -104,7 +151,7 @@ namespace FlotsamMod
         // loses world Z. OnEnable then queues MovePosition, which may take a
         // physics tick and count the correction as additional travel.
         private static object pendingMap;
-        private static void ClearSession() { Stop(); owner = pendingMap = null; }
+        private static void ClearSession() { Stop(); TownEffects.Clear(); owner = pendingMap = null; }
         private static void BeforeMap(object __instance)
         {
             Stop();
@@ -161,7 +208,7 @@ namespace FlotsamMod
             if (failed) return;
             try
             {
-                if (!Application.isFocused || Time.timeScale <= 0) { Stop(); return; }
+                if (CoastPanel.Typing || !Application.isFocused || Time.timeScale <= 0) { Stop(); return; }
                 int drive = Axis(Input.GetKey(KeyCode.UpArrow), Input.GetKey(KeyCode.DownArrow));
                 int turn = Axis(Input.GetKey(KeyCode.RightArrow), Input.GetKey(KeyCode.LeftArrow));
                 if (drive == 0 && turn == 0 && !helm.Moving) { Stop(); return; }
@@ -354,7 +401,12 @@ namespace FlotsamMod
             dx = end.x-start.x;
             dz = end.z-start.z;
             float distance = (float)Math.Sqrt(dx*dx+dz*dz);
-            if (distance == 0 && yaw == 0) return helm.Moving;
+            if (distance == 0 && yaw == 0)
+            {
+                // The final few millimetres may round away at large map coordinates.
+                TownEffects.Stop();
+                return helm.Moving;
+            }
             if (!(bool)Call(world, "IsPositionInWorldBounds", end)) { Report("world boundary"); return false; }
             var target = new Vector2(end.x, end.z);
             if (distance > 0)
@@ -395,7 +447,8 @@ namespace FlotsamMod
                 Call(map, "UpdateGlobalShaderVariables");
                 Call(map, "UpdateScouting");
                 bool reverse = dx*forward.x + dz*forward.z < 0;
-                TownEffects.Travel(motor, heart, reverse);
+                TownEffects.Travel(motor, heart, reverse, distance, dt,
+                    Math.Min(1f,distance / (dt * Math.Max(.01f,Math.Abs((float)Get(map,"MovementSpeed"))))));
                 Report(drive == 0 ? "coasting" : reverse ? "moving backward" : "moving forward");
             }
             else TownEffects.Stop();

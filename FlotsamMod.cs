@@ -21,9 +21,10 @@ namespace FlotsamMod
             StartingSupplies.CheckStorage();
             Updater.Tick();
             Meter.Tick();
+            CoastPanel.Tick();
         }
 
-        public override void OnGUI() { CrewBrowser.Draw(); Updater.Draw(); MiniMap.Draw(); Meter.Draw(); }
+        public override void OnGUI() { CrewBrowser.Draw(); Updater.Draw(); MiniMap.Draw(); Meter.Draw(); CoastPanel.Draw(); }
 
         public override void OnInitializeMelon()
         {
@@ -32,7 +33,7 @@ namespace FlotsamMod
             try { Updater.Start(Assembly.Load("Assembly-CSharp"), message => ConsoleInfo.Info("Update",message)); }
             catch (Exception error) { LoggerInstance.Warning("Update check unavailable. " + error.Message); }
             ConsoleInfo.Info("MainMod","Mod " + typeof(Main).Assembly.GetName().Version +
-                " Hotfix 1 | Flotsam " + UnityInformationHandler.GameVersion);
+                " | Flotsam " + UnityInformationHandler.GameVersion);
             try
             {
                 string data = MelonEnvironment.UserDataDirectory;
@@ -49,6 +50,7 @@ namespace FlotsamMod
                 StartingSupplies.Install(game);
                 StartingCrew.Install(game);
                 ConsoleInfo.Config("TownViewArrowKeys",Settings.TownViewArrowKeys);
+                ConsoleInfo.Config("CoastSeconds",CoastPanel.Seconds);
                 if (Settings.TownViewArrowKeys)
                 {
                     try { TownSteering.Install(game, message => LoggerInstance.Warning(message)); }
@@ -94,6 +96,7 @@ namespace FlotsamMod
         {
             Directory.CreateDirectory(data);
             string file = Path.Combine(data, "FlotsamMod.cfg");
+            CoastPanel.FilePath = file; CoastPanel.Seconds = 1.5f; bool hasCoast = false;
             if (!File.Exists(file))
                 File.WriteAllText(file, "# Restart after editing.\nFemaleOnly = true\n" + CrewDefault + FoodDefault + WaterDefault + KeysDefault + MapDefault);
 
@@ -111,6 +114,7 @@ namespace FlotsamMod
                 var pair = raw.Split('#')[0].Split(new[] { '=' }, 2);
                 if (pair.Length != 2) continue;
                 string key = pair[0].Trim(), value = pair[1].Trim();
+                if (key.Equals("CoastSeconds", StringComparison.OrdinalIgnoreCase)) { hasCoast = true; if (CoastPanel.Parse(value,out float seconds)) CoastPanel.Seconds = seconds; else MelonLogger.Warning("Invalid CoastSeconds. Using 1.5 seconds."); }
                 if (key.Equals("ShowFPS",StringComparison.OrdinalIgnoreCase)) { hasShow = true; Meter.Show = !bool.TryParse(value,out bool on) || on; }
                 if (key.Equals("AdvancedFPS",StringComparison.OrdinalIgnoreCase)) { hasAdvanced = true; Meter.Advanced = !bool.TryParse(value,out bool on) || on; }
                 if (key.Equals("FemaleOnly", StringComparison.OrdinalIgnoreCase)
@@ -142,7 +146,7 @@ namespace FlotsamMod
             // Keep supplies beside the crew count on upgrade. Preserve the
             // player's comments, settings and line endings. Don't truncate the
             // existing file if writing the new settings fails.
-            if (!hasCrew || !hasKeys || !hasMap || !hasFood || !hasWater || !hasShow || !hasAdvanced)
+            if (!hasCrew || !hasKeys || !hasMap || !hasFood || !hasWater || !hasShow || !hasAdvanced || !hasCoast)
             {
                 try
                 {
@@ -159,6 +163,7 @@ namespace FlotsamMod
                         updated += nl + ((hasKeys ? "" : KeysDefault) + (hasMap ? "" : MapDefault)).Replace("\n",nl);
                     if (!hasShow) updated += nl + "# F8 toggles the FPS counter for this session." + nl + "ShowFPS = true" + nl;
                     if (!hasAdvanced) updated += nl + "AdvancedFPS = true" + nl;
+                    if (!hasCoast) updated += nl + "# F9 adjusts town coasting in seconds (0.1 to 10)." + nl + "CoastSeconds = 1.5" + nl;
                     string temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
                     try
                     {

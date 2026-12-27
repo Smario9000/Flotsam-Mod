@@ -1,8 +1,8 @@
 # Flotsam Mod
 
-**0.0.1.12 Hotfix 1 · Windows preview** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.1.13 · Windows preview** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.12/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.13/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
 **Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
 
@@ -30,9 +30,9 @@ The right panel shows the installed version and confirms when you are current. I
 
 Keep the menu open. A bundled Windows helper waits for Flotsam to exit, replaces `Mods/FlotsamMod.dll` and requests a fresh Epic launch. If the matching Epic installation cannot be found, it tries the local executable. If the launcher does not reopen the game, start it manually through Epic. Starting with updates initiated from 0.0.1.7, the helper clears the inherited MelonLoader flag and waits up to three minutes for the new mod to confirm setup. Check `restart.log` in the update folder. If you see a warning, check the loader log and save path before playing. The helper needs .NET Framework 4.7.2 or later and write access to Mods and UserData. No separate helper download is needed.
 
-Manual installation skips the archive step. Keep your outgoing DLL outside Mods before replacing it. On each launch, 0.0.1.12 Hotfix 1 creates missing Updates, Backups and Updater folders and checks FlotsamMod.Installer.exe against its embedded copy. Look for [Update] in Latest.log. An active installer delays the check until its lock clears. Startup repair does not download or install a new mod version.
+Manual installation skips the archive step. Keep your outgoing DLL outside Mods before replacing it. On each launch, the mod creates missing Updates, Backups and Updater folders and checks FlotsamMod.Installer.exe against its embedded copy. Look for [Update] in Latest.log. An active installer delays the check until its lock clears. Startup repair does not download or install a new mod version.
 
-If you installed the earlier 0.0.1.12 test DLL, replace it manually once. Both builds have the same numeric version. Check Latest.log for `Mod 0.0.1.12 Hotfix 1`.
+Both previous .12 builds can update through the menu. Check Latest.log for `Mod 0.0.1.13`.
 
 **Recovery** — Updates started from 0.0.1.11 reuse `UserData/FlotsamMod/Updates/Updater`. The helper is rewritten only when missing or different from the embedded copy. The next download replaces the staged file. Before swapping the live mod, the installer verifies a copy of the outgoing DLL in `UserData/FlotsamMod/Updates/Backups/FlotsamMod-X.Y.Z.A.dll`. Identical backups are reused. Different files with the same version receive numbered suffixes. An archive failure stops the swap.
 
@@ -52,6 +52,7 @@ StartingCharacters = 3
 FoodPerExtraDrifter = 2
 FreshWaterPerExtraDrifter = 2
 TownViewArrowKeys = true
+CoastSeconds = 1.5
 TownMiniMap = true
 ShowFPS = true
 AdvancedFPS = true
@@ -94,6 +95,12 @@ Back up your save before trying this experimental control. In normal, unpaused t
 
 Town steering reads the map's movement mode and speed settings, then simulates acceleration and drag while the map body sleeps. It uses the game's energy calculation and checks raft outlines against shorelines. Exact handling and contact with obstacles can differ from Map View. Leaving an interaction area can interrupt work. Set `TownViewArrowKeys = false` and restart to disable town steering.
 
+### F9 coasting control
+
+With town steering enabled, press **F9**, enter seconds (0.1–10, including 1.5 or 3.6) and click **Apply & save**. A decimal comma works too. Use open water and a charged engine. Hold ↑ until cruising, release it and watch the countdown. Repeat with ↓. F9 closes the panel. The setting persists in FlotsamMod.cfg. To mute the config report, add `CoastSeconds = false` under `[ConsoleLogging.Config]` in FlotsamMod.Console.cfg.
+
+The timer uses real seconds at normal frame rates. Speed falls to one quarter at the halfway point, so the last part may be hard to see. A longer glide covers more distance and uses more energy. Braking with the opposite arrow, hitting a safety limit, pausing or changing views can end the glide early. Long frame stalls can extend the countdown. Map View keeps its own controls.
+
 ### Checking town travel
 
 1. Start in open water with a charged battery. Hold ↑, steer through a curve, release, then reverse. Compare the time to get moving and coast to a stop with Map View. Repeat at normal, double and triple speed.
@@ -102,7 +109,7 @@ Town steering reads the map's movement mode and speed settings, then simulates a
 4. Listen for the existing movement sound. Watch the stern for wake, propeller or hull animation. These visuals require compatible components on the installed town model. Confirm they stop after travel.
 5. Cross a biome line, hover a fish site, collect the last item and check the marker. Compare the location with the main map.
 
-Include `Town physics:`, `Town steering:` and `Town effects:` lines from `MelonLoader/Latest.log` with your results. A zero visual control count means no compatible idle animation or wake was started by the mod. A movement error disables steering for the session.
+Include `Town physics:`, `Town steering:` and `Town effects:` lines from `MelonLoader/Latest.log` with your results. Check movement audio, propeller and wake separately. A named shaft should turn clockwise looking forward from behind the boat, then reverse when backing up. An animator may have no reverse control. If the propeller is unconfirmed, include the engine child names from the log. Foam uses a loaded boat wake material and fades over about 1.65 seconds. This is a surface effect and does not change wave physics. A movement error disables steering for the session.
 
 ### Starting crew
 

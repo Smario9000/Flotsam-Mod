@@ -40,6 +40,7 @@ StartingCharacters = true
 FoodPerExtraDrifter = true
 FreshWaterPerExtraDrifter = true
 TownViewArrowKeys = true
+CoastSeconds = true
 TownMiniMap = true
 ShowFPS = true
 AdvancedFPS = true

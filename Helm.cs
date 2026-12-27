@@ -8,7 +8,29 @@ namespace FlotsamMod
     {
         internal float X, Z, Yaw;
         internal bool Moving => X != 0 || Z != 0 || Yaw != 0;
-        internal void Stop() { X = Z = Yaw = 0; }
+        private float remaining, duration, startX, startZ;
+        internal void Stop() { CoastPanel.Remaining = remaining = X = Z = Yaw = 0; }
+
+        // Integrate a quadratic falloff. A key release captures the starting
+        // velocity once, so changing F9 mid-coast cannot extend the current glide.
+        private void Coast(float dt, out float dx, out float dz)
+        {
+            if (remaining <= 0)
+            {
+                remaining = duration = CoastPanel.Seconds;
+                startX = X;
+                startZ = Z;
+            }
+            float a = remaining / duration;
+            remaining = Math.Max(0, remaining - dt);
+            if (remaining < .00001f) remaining = 0;
+            float b = remaining / duration;
+            float integral = duration * (a*a*a - b*b*b) / 3f;
+            dx = startX * integral;
+            dz = startZ * integral;
+            X = startX*b*b;
+            Z = startZ*b*b;
+        }
 
         // Integrate the response over the whole frame. Returning the integral
         // instead of the final velocity * dt keeps short taps consistent at 30/60/120 Hz.
@@ -47,8 +69,14 @@ namespace FlotsamMod
             speed = Math.Max(-maxSpeed*scale,Math.Min(maxSpeed*scale,speed));
             // Ease non-force modes too. They otherwise jump to full speed
             // immediately. No extra cruise-speed multiplier for fast-forward.
-            dx = Advance(ref X, speed*fx, response, dt);
-            dz = Advance(ref Z, speed*fz, response, dt);
+            if (thrust == 0 && (X != 0 || Z != 0)) Coast(dt, out dx, out dz);
+            else
+            {
+                remaining = 0;
+                dx = Advance(ref X, speed*fx, response, dt);
+                dz = Advance(ref Z, speed*fz, response, dt);
+            }
+            CoastPanel.Remaining = remaining;
             angle = Advance(ref Yaw, spin, steering, dt);
         }
     }

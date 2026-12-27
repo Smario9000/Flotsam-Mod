@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.1.13 — Town coasting and boat effects
+
+1. The .12 checklist confirmed startup repair, console filtering, seaweed, wood and plastic. The player found the stop abrupt. Previous damping left roughly 2% of the initial speed after one second at normal speed in the recorded setup. Give town travel a separate 1.5-second default glide. F9 accepts decimal seconds from 0.1 through 10, saves the setting and shows remaining time. Integrate the speed curve over each frame to keep travel consistent. Charge for distance, including the glide. Preserve the original thrust and turn response.
+2. The player reported flickering on the placed salvage marker. Epic 1.0.1f10 uses Marker.OnTownheartMoved with a separate physics controller. The floating-resource patch does not cover it. Retain buoyancy height and move the body with the marker on mod steering updates. Leave native radius and job calculations in place. The in-game result needs verification.
+3. Earlier logs reported zero visual controls despite a successful FMOD start. Look for a named rotor below the engine and reverse it according to actual travel, falling back to native animator controls. Log child names if no rotor is identified. Check the game's movement event during extended travel and restart it if it finishes. Leave the engine's idle emitter alone.
+4. Borrow a loaded BoatWakeController particle material for a separate bounded foam emitter. Sample water level, emit on actual travel, then let existing foam fade. Never move or restart other boats' emitters. Model names, visibility and audibility require a live game check. No game assets are distributed.
+5. Local simulations cover decimal input, config preservation, timed glides at 30, 60 and 120 Hz, marker alignment and rotation sign. The old mixed-resource test is optional when several resources happen to appear together.
+
 ## 0.0.1.12 Hotfix 1 — Startup repair
 
 1. A manual installation left Updates/Updater missing across restarts. Version .11 only unpacked the installer after a verified download. Run local repair immediately after console configuration, independently of GitHub checks.

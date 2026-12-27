@@ -34,6 +34,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease \
-            --title "Flotsam Mod $VERSION — Hotfix 1" \
-            --notes "Windows Mono preview. Repairs the bundled updater at startup and preserves floating item wave heights during town steering. Replace the earlier 0.0.1.12 test DLL manually once. Back up your saves before testing. See the [installation instructions](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/GUIDE.md) and [changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md). In-game verification pending." \
+            --title "Flotsam Mod $VERSION — Town coasting and boat effects" \
+            --notes "Windows Mono preview. F9 adjusts town coasting from 0.1 to 10 seconds. Includes salvage marker physics and experimental propeller, movement sound and fading wake support. Back up your saves before testing. See the [installation instructions](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/GUIDE.md) and [changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md). In-game verification pending." \
             "bin/Release/net472/FlotsamMod.dll"

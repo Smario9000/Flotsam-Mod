@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
-    <Version>0.0.1.12</Version>
+    <Version>0.0.1.13</Version>
     <InformationalVersion>$(Version)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AssemblyVersion>$(Version)</AssemblyVersion>
@@ -17,6 +17,7 @@
     <Compile Include="Updater.cs" />
     <Compile Include="TownSteering.cs" />
     <Compile Include="Helm.cs" />
+    <Compile Include="CoastPanel.cs" />
     <Compile Include="TownEffects.cs" />
     <Compile Include="ChartData.cs" />
     <Compile Include="CrewBrowser.cs" />
@@ -40,6 +41,10 @@
     <PackageDownload Include="UnityEngine.Modules" Version="[2021.3.33]" />
     <Reference Include="UnityEngine.InputLegacyModule">
       <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.PhysicsModule">
+      <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.PhysicsModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.CoreModule">

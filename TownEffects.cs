@@ -8,61 +8,131 @@ namespace FlotsamMod
     internal static class TownEffects
     {
         private static object sound;
-        private static DateTime nextLog;
-        private static bool running, disabled, lastReverse;
+        private static DateTime nextLog, nextSearch, nextSoundCheck;
+        private static Func<float,float,float> surface;
+        private static Func<bool> playing;
+        private static bool running, lastReverse, wakeFailed, visualFailed, audioFailed;
         private static readonly List<Action> restore = new List<Action>();
         private static readonly List<Action<bool>> direction = new List<Action<bool>>();
+        private static Transform rotor, hull;
+        private static ParticleSystem foam;
+        private static float residue;
+        private static string visualNames;
 
-        internal static void Travel(object engine, object marker, bool reverse)
+        // WorldMapTownheart.OnStartMove uses MovingAudio. Its emitter is attached
+        // to the sleeping map. Use a separate event on the live town engine and
+        // never interrupt Engine._engineEventEmitter (the game's idle sound).
+        private static void StartSound(Component source, object marker)
         {
-            if (disabled) return;
-            try
+            var clip = AccessTools.Field(marker.GetType(),"MovingAudio")?.GetValue(marker);
+            if (!(clip is UnityEngine.Object asset) || !asset) return;
+            var type = marker.GetType().Assembly.GetType("FMODEvent",true);
+            sound = Activator.CreateInstance(type, clip);
+            if (!(bool)type.GetMethod("Start").Invoke(sound,new object[]{source.gameObject}))
+                sound = null;
+            else
             {
-                if (!running)
+                var query = type.GetMethod("ReturnIsPlaying", Type.EmptyTypes);
+                if (query != null) playing = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>),sound,query);
+                nextSoundCheck = DateTime.UtcNow.AddSeconds(1);
+            }
+        }
+
+        internal static void Travel(object engine, object marker, bool reverse, float distance, float dt, float speed)
+        {
+            var source = engine as Component;
+            if (!source) return;
+            bool start = !running;
+            running = true;
+            if (start)
+            {
+                hull = source.transform;
+                if (!audioFailed)
+                    try { StartSound(source, marker); }
+                    catch (Exception e) { audioFailed = true; Failure("audio",e); }
+                if (!visualFailed)
+                    try
+                    {
+                        var visual = AccessTools.Field(engine.GetType(),"_visual")?.GetValue(engine) as Component;
+                        if (!visual)
+                        {
+                            var building = AccessTools.Property(engine.GetType(),"Buildable")?.GetValue(engine);
+                            if (building != null)
+                                visual = AccessTools.Property(building.GetType(),"Visual")?.GetValue(building) as Component;
+                        }
+                        StartVisuals(visual ? visual : source);
+                    }
+                    catch (Exception e) { visualFailed = true; Failure("visual search",e); }
+            }
+            // Check once per second. A short event can finish during a long trip.
+            // Do not layer a second copy over a loop that is still playing.
+            if (!audioFailed && playing != null && DateTime.UtcNow >= nextSoundCheck)
+            {
+                nextSoundCheck = DateTime.UtcNow.AddSeconds(1);
+                try
                 {
-                    running = true;
-                    var source = engine as Component;
-                    if (!source) return;
-                    // WorldMapTownheart.OnStartMove also changes map state.
-                    // Play only its existing event, attached to the actual engine.
-                    var clip = AccessTools.Field(marker.GetType(),"MovingAudio")?.GetValue(marker);
-                    if (clip is UnityEngine.Object asset && asset)
+                    if (!playing())
                     {
-                        var type = marker.GetType().Assembly.GetType("FMODEvent",true);
-                        sound = Activator.CreateInstance(type, clip);
-                        if (!(bool)type.GetMethod("Start").Invoke(sound,new object[]{source.gameObject}))
-                            sound = null;
-                    }
-                    var visual = AccessTools.Field(engine.GetType(),"_visual")?.GetValue(engine) as Component;
-                    if (!visual)
-                    {
-                        var building = AccessTools.Property(engine.GetType(),"Buildable")?.GetValue(engine);
-                        if (building != null)
-                            visual = AccessTools.Property(building.GetType(),"Visual")?.GetValue(building) as Component;
-                    }
-                    if (visual) StartVisuals(visual);
-                    if (DateTime.UtcNow >= nextLog)
-                    {
-                        nextLog = DateTime.UtcNow.AddSeconds(15);
-                        ConsoleInfo.Info("TownEffects",$"Town effects: movement audio {sound != null}, active visual controls {restore.Count}");
+                        playing = null;
+                        sound.GetType().GetMethod("Stop").Invoke(sound,null);
+                        sound = null;
+                        StartSound(source,marker);
                     }
                 }
-                else if (lastReverse == reverse) return;
-                lastReverse = reverse;
-                foreach (var change in direction) change(reverse);
+                catch (Exception e) { audioFailed = true; Failure("audio check",e); }
             }
-            catch (Exception e)
+            if (!visualFailed)
+                try
+                {
+                    if (start || lastReverse != reverse)
+                        foreach (var change in direction) change(reverse);
+                    // Positive rotation about forward is clockwise looking from astern.
+                    // No animation on a blocked move, turn in place or stationary town.
+                    if (rotor && hull)
+                        rotor.Rotate(hull.forward, (reverse ? -1 : 1) * 720f * dt * speed, Space.World);
+                }
+                catch (Exception e) { visualFailed = true; Failure("propeller",e); }
+            lastReverse = reverse;
+            if (!wakeFailed)
+                try { Wake(engine.GetType().Assembly, reverse, distance, speed); }
+                catch (Exception e) { wakeFailed = true; Failure("wake",e); }
+            if (start && DateTime.UtcNow >= nextLog)
             {
-                disabled = true;
-                MelonLoader.MelonLogger.Warning("Town effects unavailable: " + e.GetBaseException().Message);
-                Stop();
+                nextLog = DateTime.UtcNow.AddSeconds(15);
+                ConsoleInfo.Info("TownEffects","Town effects: movement audio " + (sound != null) +
+                    ", propeller " + (rotor ? rotor.name : direction.Count > 0 ? "animator" : "unconfirmed") +
+                    ", wake " + (foam ? "native material" : "unavailable") + ", visual controls " + restore.Count +
+                    (rotor ? "" : ", engine children " + visualNames));
             }
+        }
+
+        private static void Failure(string part, Exception e) =>
+            MelonLoader.MelonLogger.Warning("Town " + part + " unavailable. " + e.GetBaseException().Message);
+
+        private static bool Shaft(string name)
+        {
+            string n = name.ToLowerInvariant();
+            return n.Contains("propeller") || n.Contains("propellor") || n.Contains("propell") ||
+                n.Contains("schroef") || n.Contains("propeler") || n == "prop" || n.Contains("rotor");
         }
 
         private static void StartVisuals(Component visual)
         {
-            // No guessing a propeller axis or rotating the whole town.
-            // Use a movement controller only if this prefab advertises one.
+            // A town prefab may have no map-style animator. Restrict direct
+            // rotation to a named part under the engine, never the building root.
+            var names = new System.Text.StringBuilder();
+            foreach (var node in visual.GetComponentsInChildren<Transform>())
+            {
+                if (node == visual.transform || node == hull) continue;
+                if (names.Length < 1200) names.Append(node.name).Append(' ');
+                if (rotor || node.GetComponent<ParticleSystem>()) continue;
+                var filter = node.GetComponent<MeshFilter>();
+                if (!Shaft(node.name) && !(filter && filter.sharedMesh && Shaft(filter.sharedMesh.name))) continue;
+                if (node.GetComponentInChildren<Renderer>() == null) continue;
+                rotor = node;
+            }
+            visualNames = names.ToString();
+            if (rotor) return;
             foreach (var animator in visual.GetComponentsInChildren<Animator>())
             {
                 if (!animator.isActiveAndEnabled || !animator.runtimeAnimatorController) continue;
@@ -81,28 +151,103 @@ namespace FlotsamMod
                 direction.Add(value=>{ if (animator) animator.SetBool("IsReversing",value); });
                 restore.Add(()=>{ if (animator) animator.SetBool("IsReversing",old); });
             }
-            // BoatWakeController belongs to navigator boats. Never borrow
-            // their emitters or override particle systems already running.
-            foreach (var wake in visual.GetComponentsInChildren<ParticleSystem>())
+        }
+
+        // Borrow only the game's wake material. Navigator boats own their
+        // emitters, so starting or reparenting one would steal another boat's wake.
+        private static void FindWake(System.Reflection.Assembly game)
+        {
+            nextSearch = DateTime.UtcNow.AddSeconds(10);
+            var water = game.GetType("WorldManager")?.GetMethod("WaterHeight",new[]{typeof(float),typeof(float)});
+            if (water != null && water.IsStatic && water.ReturnType == typeof(float))
+                surface = (Func<float,float,float>)Delegate.CreateDelegate(typeof(Func<float,float,float>),water);
+            var controller = game.GetType("BoatWakeController");
+            if (controller == null) return;
+            foreach (Component boat in Resources.FindObjectsOfTypeAll(controller))
+            foreach (var template in boat.GetComponentsInChildren<ParticleSystemRenderer>(true))
             {
-                if (wake.name.IndexOf("wake",StringComparison.OrdinalIgnoreCase)<0 || !wake.isStopped) continue;
-                wake.Play(false);
-                restore.Add(()=>{ if (wake) wake.Stop(false,ParticleSystemStopBehavior.StopEmitting); });
+                if (!template.sharedMaterial) continue;
+                if (!template.GetComponent(game.GetType("RateOverDistance",true)) &&
+                    template.name.IndexOf("wake",StringComparison.OrdinalIgnoreCase)<0) continue;
+                var obj = new GameObject("FlotsamMod Town Wake");
+                obj.layer = template.gameObject.layer;
+                foam = obj.AddComponent<ParticleSystem>();
+                foam.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var main = foam.main;
+                main.playOnAwake = false;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                main.maxParticles = 160;
+                main.startLifetime = 1.65f;
+                main.startSize = new ParticleSystem.MinMaxCurve(.38f,.85f);
+                main.startSpeed = 0;
+                var emission = foam.emission; emission.enabled = false;
+                var shape = foam.shape; shape.enabled = false;
+                var render = obj.GetComponent<ParticleSystemRenderer>();
+                render.sharedMaterial = template.sharedMaterial;
+                render.renderMode = ParticleSystemRenderMode.HorizontalBillboard;
+                var gradient = new Gradient();
+                gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},
+                    new[]{new GradientAlphaKey(.05f,0),new GradientAlphaKey(.75f,.12f),new GradientAlphaKey(0,1)});
+                var color = foam.colorOverLifetime;
+                color.enabled = true;
+                color.color = gradient;
+                foam.Play(false);
+                return;
             }
+        }
+
+        private static void Wake(System.Reflection.Assembly game, bool reverse, float distance, float speed)
+        {
+            if (!hull) return;
+            if (!foam && DateTime.UtcNow >= nextSearch) FindWake(game);
+            if (!foam) return;
+            Vector3 along = hull.forward * (reverse ? 1 : -1);
+            var origin = rotor ? rotor.position : hull.position + along * 1.5f;
+            if (reverse && rotor) origin = hull.position + along * 1.5f;
+            origin.y = (surface?.Invoke(origin.x,origin.z) ?? 0) + .08f;
+            foam.transform.position = origin;
+            // Town stays at the origin while the sea moves around it. Spread
+            // foam aft with explicit velocity, even on a stationary Transform.
+            residue = Math.Min(4, residue + distance * 1.8f);
+            while (residue >= 1)
+            {
+                residue -= 1;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var lateral = hull.right * side;
+                    foam.Emit(new ParticleSystem.EmitParams {
+                        position = origin + lateral * .35f,
+                        velocity = (along * 3f + lateral * 1.2f) * (.35f + speed)
+                    }, 1);
+                }
+            }
+        }
+
+        internal static void Clear()
+        {
+            Stop();
+            if (foam) UnityEngine.Object.Destroy(foam.gameObject);
+            foam = null;
+            audioFailed = visualFailed = wakeFailed = false;
+            nextSearch = DateTime.MinValue;
         }
 
         internal static void Stop()
         {
             if (!running) return;
             running = false;
+            // Leave the last emitted foam to fade out naturally.
+            rotor = hull = null;
+            residue = 0;
+            playing = null;
             if (sound != null)
             {
                 try { sound.GetType().GetMethod("Stop").Invoke(sound,null); }
-                catch (Exception e) { MelonLoader.MelonLogger.Warning(e.GetBaseException().Message); }
+                catch (Exception e) { Failure("audio stop",e); }
                 sound = null;
             }
             foreach (var reset in restore)
-                try { reset(); } catch (Exception e) { MelonLoader.MelonLogger.Warning(e.GetBaseException().Message); }
+                try { reset(); } catch (Exception e) { Failure("animation reset",e); }
             restore.Clear();
             direction.Clear();
         }
