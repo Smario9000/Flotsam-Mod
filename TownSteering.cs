@@ -39,6 +39,7 @@ namespace FlotsamMod
             // WorldMapManager handles the toggle in both views. The map's own
             // FixedUpdate is asleep while we're looking at the actual town.
             var hooks = new HarmonyLib.Harmony("Smario9000.FlotsamMod.Steering");
+            InstallWaterHooks(game, hooks);
             var map = game.GetType("WorldMap", true);
             hooks.Patch(AccessTools.DeclaredMethod(game.GetType("WorldMapManager", true), "OnDestroy"),
                 prefix: new HarmonyMethod(typeof(TownSteering), nameof(ClearSession)));
@@ -51,6 +52,45 @@ namespace FlotsamMod
             hooks.Patch(
                 AccessTools.DeclaredMethod(game.GetType("WorldMapManager", true), "Update"),
                 postfix: new HarmonyMethod(typeof(TownSteering), nameof(AfterUpdate)));
+        }
+
+        [ThreadStatic] private static bool movingTown;
+        private static Type physicalItem;
+
+        // Epic 1.0.1f10: FlotsamSpawner.ApplyPositionAndRotation supplies the
+        // original spawn height. That's fine once after map travel, but during
+        // continuous steering it fights OnWaterHeightCalculationCallback.
+        // Patch the incoming argument before both transform and _position are
+        // written. Never change the spawner, map coordinates or collection state.
+        private static void InstallWaterHooks(Assembly game, HarmonyLib.Harmony hooks)
+        {
+            physicalItem = game.GetType("PhysicsFlotsam");
+            foreach (string name in new[] { "NoCollisionBuoyantFlotsam", "NonInteractableFlotsam", "Flotsam" })
+            {
+                try
+                {
+                    var type = game.GetType(name, true);
+                    var method = AccessTools.DeclaredMethod(type, "UpdatePositionAndRotation",
+                        new[] { typeof(Vector3), typeof(Quaternion) });
+                    hooks.Patch(method, prefix: new HarmonyMethod(typeof(TownSteering),
+                        name == "Flotsam" ? nameof(KeepPhysicsHeight) : nameof(KeepWaveHeight)));
+                }
+                catch (Exception e) { warn("Wave correction unavailable for " + name + ". " + e.GetBaseException()); }
+            }
+        }
+
+        private static void KeepWaveHeight(ref Vector3 __0, bool ____buoyant, Vector3 ____position)
+        {
+            if (movingTown && ____buoyant) __0.y = ____position.y;
+        }
+
+        // PhysicsFlotsam inherits Flotsam's setter, but uses a physics
+        // controller instead of the queued wave sample. Skip other subclasses.
+        private static void KeepPhysicsHeight(Component __instance, ref Vector3 __0)
+        {
+            if (movingTown && physicalItem != null && physicalItem.IsInstanceOfType(__instance)
+                && __instance.gameObject.activeInHierarchy)
+                __0.y = __instance.transform.position.y;
         }
 
         private static object Field(object obj, string name) => AccessTools.Field(obj.GetType(), name).GetValue(obj);
@@ -334,7 +374,15 @@ namespace FlotsamMod
             }
             // World.RepositionTownheart sends TownheartMoved to the game's
             // listeners. Keep the map marker in sync before the next map open.
-            if (!(bool)Call(world, "RepositionTownheart", end, rotation, distance))
+            bool accepted;
+            bool previous = movingTown;
+            try
+            {
+                movingTown = true;
+                accepted = (bool)Call(world, "RepositionTownheart", end, rotation, distance);
+            }
+            finally { movingTown = previous; }
+            if (!accepted)
             { Report("game rejected the new position"); return false; }
             pendingMap = map;
             if (distance > 0) Call(motor, "ConsumeEnergy", distance);

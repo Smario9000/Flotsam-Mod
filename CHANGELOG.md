@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.1.12 — Floating item test build
+
+1. Seaweed flickered and jumped vertically during town steering in the player recording. Plastic and wood were comparison cases with no confirmed issue.
+2. In Epic 1.0.1f10, each town reposition supplies spawn height to floating objects. Repeating this while driving can overwrite the previous wave calculation before the next one arrives. Preserve the last active buoyancy height for collectible and decorative items. For physics items, retain their current transform height.
+3. Limit the correction to the mod's town movement call and restore normal behavior even if that call throws. Keep the game's horizontal coordinates, rotation, collection and drive-over behavior. No new collision rules or changes to steering speed.
+4. Simulated checks cover positive and negative wave heights, both directions, both turns, inactive objects and exception cleanup. Live rendering and the cause of any remaining flicker still need a game test.
+
 ## 0.0.1.11 — Town minimap performance and updater backups
 
 1. A player saw town view slow down after extended travel, especially with the minimap visible. The old biome dictionary packed X and Z into a long. XOR hashing can place many nearby coordinates in the same bucket. It also cleared all entries at 180,000 samples. Replace it with a fixed 256 × 256 grid. Each slot checks both coordinates before reuse. Tile changes invalidate cached biome types. No memory leak has been established.
