@@ -1,8 +1,8 @@
 # Flotsam Mod
 
-**0.0.1.12 · Windows test build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.1.12 Hotfix 1 · Windows preview** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-[Previous 0.0.1.11 release](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.11/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.12/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
 **Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
 
@@ -30,7 +30,9 @@ The right panel shows the installed version and confirms when you are current. I
 
 Keep the menu open. A bundled Windows helper waits for Flotsam to exit, replaces `Mods/FlotsamMod.dll` and requests a fresh Epic launch. If the matching Epic installation cannot be found, it tries the local executable. If the launcher does not reopen the game, start it manually through Epic. Starting with updates initiated from 0.0.1.7, the helper clears the inherited MelonLoader flag and waits up to three minutes for the new mod to confirm setup. Check `restart.log` in the update folder. If you see a warning, check the loader log and save path before playing. The helper needs .NET Framework 4.7.2 or later and write access to Mods and UserData. No separate helper download is needed.
 
-Manual installation skips the archive step. Keep your outgoing DLL outside Mods before replacing it. The Updater folder is created after the first verified in-game download from .11 or later. A normal startup check does not create it.
+Manual installation skips the archive step. Keep your outgoing DLL outside Mods before replacing it. On each launch, 0.0.1.12 Hotfix 1 creates missing Updates, Backups and Updater folders and checks FlotsamMod.Installer.exe against its embedded copy. Look for [Update] in Latest.log. An active installer delays the check until its lock clears. Startup repair does not download or install a new mod version.
+
+If you installed the earlier 0.0.1.12 test DLL, replace it manually once. Both builds have the same numeric version. Check Latest.log for `Mod 0.0.1.12 Hotfix 1`.
 
 **Recovery** — Updates started from 0.0.1.11 reuse `UserData/FlotsamMod/Updates/Updater`. The helper is rewritten only when missing or different from the embedded copy. The next download replaces the staged file. Before swapping the live mod, the installer verifies a copy of the outgoing DLL in `UserData/FlotsamMod/Updates/Backups/FlotsamMod-X.Y.Z.A.dll`. Identical backups are reused. Different files with the same version receive numbered suffixes. An archive failure stops the swap.
 
@@ -86,7 +88,7 @@ Opening a right-side indicator list hides the entire chart. Close the list to br
 
 ### Steering in town view
 
-Test build 0.0.1.12 preserves wave height while driving. Compare a stationary patch of seaweed with the same patch during turns. Normal bobbing and passing under the raft are expected. Report sudden vertical jumps or flickering along with any “Wave correction unavailable” warnings.
+Version 0.0.1.12 preserves wave height while driving. Compare a stationary patch of seaweed with the same patch during turns. Normal bobbing and passing under the raft are expected. Report sudden vertical jumps or flickering along with any “Wave correction unavailable” warnings.
 
 Back up your save before trying this experimental control. In normal, unpaused town view, hold **↑** to go forward, **↓** to reverse, **←** to turn left or **→** to turn right. You can steer while driving. Release the arrows to coast. Turning without traveling costs no distance. Your camera controls stay the same. Switching views, pausing, losing focus or encountering a movement lock clears town momentum. Return to Map View for tight maneuvers.
 

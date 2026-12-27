@@ -1,10 +1,10 @@
 # FlotsamMod
 
-**0.0.1.12 · Windows test build** for Flotsam by Pajama Llama Games.
+**0.0.1.12 Hotfix 1 · Windows preview** for Flotsam by Pajama Llama Games.
 
-[Previous preview 0.0.1.11](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.11/FlotsamMod.dll) · [Installation and settings](GUIDE.md) · [Changelog](CHANGELOG.md) · [All releases](https://github.com/Smario9000/Flotsam-Mod/releases)
+[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.12/FlotsamMod.dll) · [Installation and settings](GUIDE.md) · [Changelog](CHANGELOG.md) · [All releases](https://github.com/Smario9000/Flotsam-Mod/releases)
 
-The mod adds configurable starting crews, food and fresh water, separate mod saves, town steering and a compass minimap. This test build targets seaweed flicker during town steering. Keep a copy of your current DLL outside Mods before manual installation. In-game verification is pending.
+The mod adds configurable starting crews, food and fresh water, separate mod saves, town steering and a compass minimap. This build targets seaweed flicker and repairs the updater at startup, even offline. Keep a copy of your current DLL outside Mods before manual installation. In-game verification is pending.
 
 ## Install
 

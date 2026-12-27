@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.1.12 Hotfix 1 — Startup repair
+
+1. A manual installation left Updates/Updater missing across restarts. Version .11 only unpacked the installer after a verified download. Run local repair immediately after console configuration, independently of GitHub checks.
+2. Create missing Updates, Backups and Updater directories. Compare the helper to the bundled copy, including same-size corruption. Stage a replacement beside it and swap only when needed. Leave working files, backup history and restart signals alone.
+3. Hold the updater lock during staging. On relaunch the previous helper waits for mod confirmation, so defer repair in two-second intervals for up to ten retries. Report actions under [Update] and warn on failure without blocking gameplay.
+4. Local checks cover fresh startup, unchanged timestamps, missing or damaged files, lock contention, retry and preservation of existing backups. The earlier .12 test DLL requires manual replacement because its version is equal. Users on .11 can use the menu updater.
+
 ## 0.0.1.12 — Floating item test build
 
 1. Seaweed flickered and jumped vertically during town steering in the player recording. Plastic and wood were comparison cases with no confirmed issue.

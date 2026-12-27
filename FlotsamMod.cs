@@ -28,10 +28,11 @@ namespace FlotsamMod
         public override void OnInitializeMelon()
         {
             ConsoleInfo.Init(MelonEnvironment.UserDataDirectory, message => LoggerInstance.Msg(message));
+            Updater.RepairStartup(MelonEnvironment.UserDataDirectory);
             try { Updater.Start(Assembly.Load("Assembly-CSharp"), message => ConsoleInfo.Info("Update",message)); }
             catch (Exception error) { LoggerInstance.Warning("Update check unavailable. " + error.Message); }
             ConsoleInfo.Info("MainMod","Mod " + typeof(Main).Assembly.GetName().Version +
-                " | Flotsam " + UnityInformationHandler.GameVersion);
+                " Hotfix 1 | Flotsam " + UnityInformationHandler.GameVersion);
             try
             {
                 string data = MelonEnvironment.UserDataDirectory;

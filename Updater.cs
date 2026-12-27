@@ -119,30 +119,94 @@ namespace FlotsamMod
             }
         }
 
+        private const string InstallerName = "FlotsamMod.Installer.exe";
+        private static string retryData;
+        private static DateTime retryAt;
+        private static int retries;
+
+        private static string PrepareFolders(string data, Action<string> report)
+        {
+            var root = Path.Combine(data, "FlotsamMod", "Updates");
+            var dir = Path.Combine(root, "Updater");
+            foreach (string path in new[] { root, Path.Combine(root, "Backups"), dir })
+            {
+                if (Directory.Exists(path)) continue;
+                Directory.CreateDirectory(path);
+                report?.Invoke("Created " + path);
+            }
+            return dir;
+        }
+
+        private static FileStream LockFolder(string dir) =>
+            File.Open(Path.Combine(dir, "active.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+
+        // Caller owns active.lock. The bundled copy works offline. Only replace
+        // the helper, never archived DLLs or a restart handshake.
+        private static string EnsureInstaller(string dir)
+        {
+            using (var resource = typeof(Updater).Assembly.GetManifestResourceStream(InstallerName))
+            using (var buffer = new MemoryStream())
+            {
+                if (resource == null) throw new InvalidDataException("Missing embedded installer.");
+                resource.CopyTo(buffer);
+                var expected = buffer.ToArray();
+                string path = Path.Combine(dir, InstallerName);
+                bool exists = File.Exists(path);
+                if (exists && new FileInfo(path).Length == expected.Length &&
+                    System.Linq.Enumerable.SequenceEqual(expected, File.ReadAllBytes(path)))
+                    return "Updater verified. Installer unchanged.";
+
+                string temp = path + ".tmp";
+                File.WriteAllBytes(temp, expected);
+                if (exists) File.Replace(temp, path, null);
+                else File.Move(temp, path);
+                return (exists ? "Repaired " : "Created ") + InstallerName;
+            }
+        }
+
+        internal static void RepairStartup(string data)
+        {
+            retryData = null;
+            try
+            {
+                var dir = PrepareFolders(data, message => ConsoleInfo.Info("Update", message));
+                FileStream guard;
+                try { guard = LockFolder(dir); }
+                catch (IOException e) when ((e.HResult & 65535) == 32 || (e.HResult & 65535) == 33 ||
+                                             (e.HResult & 65535) == 11)
+                {
+                    // The installer waits for ConfirmStartup. Never block that
+                    // acknowledgment by waiting for its lock on the main thread.
+                    if (++retries > 10) throw;
+                    if (retries == 1) ConsoleInfo.Info("Update", "Updater busy. Retrying after restart.");
+                    retryAt = DateTime.UtcNow.AddSeconds(2);
+                    retryData = data;
+                    return;
+                }
+                retries = 0;
+                using (guard) ConsoleInfo.Info("Update", EnsureInstaller(dir));
+            }
+            catch (Exception e)
+            {
+                MelonLoader.MelonLogger.Warning("[Update] Startup repair failed. " + e.Message);
+            }
+        }
+
         private static string Stage(Asset asset, string data)
         {
             var bytes = Get(asset.browser_download_url, asset.size);
             Verify(bytes, asset);
-            var dir = Directory.CreateDirectory(Path.Combine(data, "FlotsamMod", "Updates", "Updater")).FullName;
-            // The helper holds a lock while waiting for exit and restart.
-            using (File.Open(Path.Combine(dir,"active.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None))
+            var dir = PrepareFolders(data, null);
+            using (LockFolder(dir))
             {
                 foreach (var flag in new[]{"ready","install","pending","loaded"})
                     File.Delete(Path.Combine(dir,flag));
-            }
-            var path = Path.Combine(dir, "FlotsamMod.download");
-            File.WriteAllBytes(path, bytes);
-            var name = AssemblyName.GetAssemblyName(path);
-            if (name.Name != "FlotsamMod" || name.Version != asset.Version)
-                throw new InvalidDataException("The DLL does not match its release tag.");
-            using (var resource = typeof(Updater).Assembly.GetManifestResourceStream("FlotsamMod.Installer.exe"))
-            using (var buffer = new MemoryStream())
-            {
-                resource.CopyTo(buffer);
-                string helperPath = Path.Combine(dir, "FlotsamMod.Installer.exe");
-                byte[] expected = buffer.ToArray();
-                if (!File.Exists(helperPath) || !System.Linq.Enumerable.SequenceEqual(expected,File.ReadAllBytes(helperPath)))
-                    File.WriteAllBytes(helperPath,expected);
+                var path = Path.Combine(dir, "FlotsamMod.download");
+                File.WriteAllBytes(path, bytes);
+                var name = AssemblyName.GetAssemblyName(path);
+                if (name.Name != "FlotsamMod" || name.Version != asset.Version)
+                    throw new InvalidDataException("The DLL does not match its release tag.");
+                EnsureInstaller(dir);
             }
             return dir;
         }
@@ -265,6 +329,7 @@ namespace FlotsamMod
 
         internal static void Tick()
         {
+            if (retryData != null && DateTime.UtcNow >= retryAt) RepairStartup(retryData);
             if (quitting) return;
             try
             {
