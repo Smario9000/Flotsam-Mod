@@ -16,7 +16,11 @@ namespace FlotsamMod
         private static Action<string> warn;
         private static Texture2D image;
         private static readonly Chart chart = new Chart();
-        private static float next, nextWarning, retry;
+        private static float next, nextWarning, retry, nextScan;
+        private static float lastScanX,lastScanZ;
+        private static Vector3 lastCenter, lastForward;
+        private static readonly System.Collections.Generic.List<Chart.Marker> markers =
+            new System.Collections.Generic.List<Chart.Marker>();
         private static bool ready, visible;
         private static object lastWorld;
         private static readonly Vector3[] corners = new Vector3[4];
@@ -124,8 +128,10 @@ namespace FlotsamMod
                 if (world == null) { visible=false; return; }
                 if (!visible || !image || Time.unscaledTime >= next || !ReferenceEquals(lastWorld,world))
                 {
-                    visible = false;
-                    if (!Refresh(map,world)) { retry = Time.unscaledTime + .25f; return; }
+                    long started = System.Diagnostics.Stopwatch.GetTimestamp();
+                    if (!Refresh(map,world)) { visible=false; retry = Time.unscaledTime + .25f; return; }
+                    Meter.Sample((float)((System.Diagnostics.Stopwatch.GetTimestamp()-started)*1000.0 /
+                        System.Diagnostics.Stopwatch.Frequency));
                     lastWorld=world;
                     next = Time.unscaledTime + .1f;
                     visible = true;
@@ -146,33 +152,56 @@ namespace FlotsamMod
         {
             var center = (Vector3)Get(world,"TownheartWorldPosition");
             var forward = (Quaternion)Get(world,"TownheartRotation") * Vector3.forward;
+            bool scan = Math.Abs(center.x-lastScanX)>90 || Math.Abs(center.z-lastScanZ)>90 ||
+                !visible || !ReferenceEquals(lastWorld,world) || Time.unscaledTime >= nextScan;
+            // No water to repaint between inventory checks when at anchor.
+            if (!scan && center.x==lastCenter.x && center.z==lastCenter.z &&
+                forward.x==lastForward.x && forward.z==lastForward.z) return true;
+            lastCenter=center;
+            lastForward=forward;
             // WorldMapCompassPoint.LateUpdate applies this serialized world
             // rotation. Reading transform.forward alone can pick up camera yaw.
             var northPoint = Field(Get(map,"Compass"),"_north") as Component;
             // WorldMapBorder places the northern edge at world Z maximum.
             var north = northPoint ? (Quaternion)Field(northPoint,"_rotation") * Vector3.forward : Vector3.forward;
             chart.Orient(center.x,center.z,forward.x,forward.z,north.x,north.z);
-            chart.Grids.Clear();
-            foreach (var tile in (IEnumerable)Field(map,"_tiles"))
+            if (scan)
             {
-                var fog = Field(tile,"_fogOfWar") as Behaviour;
-                if (!fog || (bool)Field(fog,"_isPadding")) continue;
-                var vertices = (Vector3[])Field(fog,"_vertices");
-                var colors = (Color[])Field(fog,"_colors");
-                if (vertices == null || vertices.Length == 0 || colors == null || colors.Length != vertices.Length) continue;
-                var origin = (Vector3)Field(fog,"_position") + vertices[0];
-                chart.Grids.Add(new FogGrid { X=origin.x, Z=origin.z,
-                    Columns=(int)Field(fog,"_vertexColumnCount"), Rows=(int)Field(fog,"_vertexRowCount"),
-                    StepX=(int)Get(fog,"TileSizeX"), StepZ=(int)Get(fog,"TileSizeZ"), Colors=colors });
+                chart.Grids.Clear();
+                foreach (var tile in (IEnumerable)Field(map,"_tiles"))
+                {
+                    var fog = Field(tile,"_fogOfWar") as Behaviour;
+                    if (!fog || (bool)Field(fog,"_isPadding")) continue;
+                    var vertices = (Vector3[])Field(fog,"_vertices");
+                    var colors = (Color[])Field(fog,"_colors");
+                    if (vertices == null || vertices.Length == 0 || colors == null || colors.Length != vertices.Length) continue;
+                    var origin = (Vector3)Field(fog,"_position") + vertices[0];
+                    var grid = new FogGrid { X=origin.x, Z=origin.z,
+                        Columns=(int)Field(fog,"_vertexColumnCount"), Rows=(int)Field(fog,"_vertexRowCount"),
+                        StepX=(int)Get(fog,"TileSizeX"), StepZ=(int)Get(fog,"TileSizeZ"), Colors=colors };
+                    // Eliminate distant meshes once per scan instead of
+                    // sampling them for all 38,000 pixels inside the compass.
+                    if (grid.StepX>0 && grid.StepZ>0 &&
+                        (origin.x>center.x+650 || origin.z>center.z+650 ||
+                        origin.x+(grid.Columns-1)*grid.StepX<center.x-650 ||
+                        origin.z+(grid.Rows-1)*grid.StepZ<center.z-650)) continue;
+                    chart.Grids.Add(grid);
+                }
+                if (chart.Grids.Count == 0) return false;
+                chart.Data.Begin(world,(IEnumerable)Get(world,"Tiles"));
+                markers.Clear();
+                foreach (var tile in (IEnumerable)Get(world,"Tiles"))
+                {
+                    Markers((IEnumerable)Get(tile,"PointsOfInterest"),false);
+                    Markers((IEnumerable)Get(tile,"Landmarks"),true);
+                }
+                lastScanX=center.x;
+                lastScanZ=center.z;
+                nextScan=Time.unscaledTime+.5f;
             }
-            if (chart.Grids.Count == 0) return false;
-            chart.Data.Begin(world,(IEnumerable)Get(world,"Tiles"));
+            chart.Data.Pins.Clear();
             chart.Background();
-            foreach (var tile in (IEnumerable)Get(world,"Tiles"))
-            {
-                Markers((IEnumerable)Get(tile,"PointsOfInterest"),false);
-                Markers((IEnumerable)Get(tile,"Landmarks"),true);
-            }
+            foreach (var marker in markers) chart.Redraw(marker);
             chart.Finish();
             if (!image)
                 image = new Texture2D(Chart.Width,Chart.Height,TextureFormat.RGBA32,false)
@@ -189,7 +218,13 @@ namespace FlotsamMod
                 if (item == null || !scouted.Equals(scout.GetValue(item)) ||
                     !(bool)(land ? enabled : located).GetValue(item)) continue;
                 var p = (Vector3)position.GetValue(item);
-                try { chart.Mark(p.x,p.z,land,true,item); }
+                try
+                {
+                    float dx=p.x-lastCenter.x, dz=p.z-lastCenter.z;
+                    if (dx*dx+dz*dz>550*550 || chart.Fog(p.x,p.z)>=.98f) continue;
+                    var pin = land ? null : chart.Data.Read(item,0,0);
+                    if (land || pin!=null) markers.Add(new Chart.Marker { X=p.x,Z=p.z,Pin=pin });
+                }
                 catch (Exception e)
                 {
                     if (Time.unscaledTime < nextWarning) continue;

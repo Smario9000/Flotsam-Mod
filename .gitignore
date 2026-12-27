@@ -22,3 +22,6 @@
 !/Helm.cs
 !/TownEffects.cs
 !/ChartData.cs
+
+!/Installer/Archive.cs
+!/Diagnostics.cs

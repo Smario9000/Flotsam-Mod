@@ -44,7 +44,7 @@ namespace FlotsamMod
                     if (DateTime.UtcNow >= nextLog)
                     {
                         nextLog = DateTime.UtcNow.AddSeconds(15);
-                        StartingSupplies.Log?.Invoke($"Town effects: movement audio {sound != null}, active visual controls {restore.Count}");
+                        ConsoleInfo.Info("TownEffects",$"Town effects: movement audio {sound != null}, active visual controls {restore.Count}");
                     }
                 }
                 else if (lastReverse == reverse) return;
@@ -54,7 +54,7 @@ namespace FlotsamMod
             catch (Exception e)
             {
                 disabled = true;
-                StartingSupplies.Log?.Invoke("Town effects unavailable: " + e.GetBaseException().Message);
+                MelonLoader.MelonLogger.Warning("Town effects unavailable: " + e.GetBaseException().Message);
                 Stop();
             }
         }
@@ -98,11 +98,11 @@ namespace FlotsamMod
             if (sound != null)
             {
                 try { sound.GetType().GetMethod("Stop").Invoke(sound,null); }
-                catch (Exception e) { StartingSupplies.Log?.Invoke(e.GetBaseException().Message); }
+                catch (Exception e) { MelonLoader.MelonLogger.Warning(e.GetBaseException().Message); }
                 sound = null;
             }
             foreach (var reset in restore)
-                try { reset(); } catch (Exception e) { StartingSupplies.Log?.Invoke(e.GetBaseException().Message); }
+                try { reset(); } catch (Exception e) { MelonLoader.MelonLogger.Warning(e.GetBaseException().Message); }
             restore.Clear();
             direction.Clear();
         }

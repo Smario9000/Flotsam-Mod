@@ -1,16 +1,16 @@
 # FlotsamMod
 
-**0.0.1.10 · Windows gameplay preview** for Flotsam by Pajama Llama Games.
+**0.0.1.11 · Windows gameplay preview** for Flotsam by Pajama Llama Games.
 
-[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.10/FlotsamMod.dll) · [Installation and settings](GUIDE.md) · [Changelog](CHANGELOG.md) · [All releases](https://github.com/Smario9000/Flotsam-Mod/releases)
+[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.11/FlotsamMod.dll) · [Installation and settings](GUIDE.md) · [Changelog](CHANGELOG.md) · [All releases](https://github.com/Smario9000/Flotsam-Mod/releases)
 
-The mod adds configurable starting crews, food and fresh water, separate mod saves, town steering and a compass minimap. This preview adds momentum, biome boundaries and live resource counts. In-game verification is pending.
+The mod adds configurable starting crews, food and fresh water, separate mod saves, town steering and a compass minimap. This preview reduces minimap work and adds an F8 performance display, per-category console settings and versioned update backups. In-game verification is pending.
 
 ## Install
 
 1. Back up your saves. Follow the [Windows guide](GUIDE.md#install-on-windows) to install MelonLoader for the Mono build.
 2. Close the game and put one copy of `FlotsamMod.dll` in `Flotsam/Mods`. Remove previous copies.
-3. Start through Epic. Check `MelonLoader/Latest.log` for `Mod 0.0.1.10`. Edit `UserData/FlotsamMod.cfg` while the game is closed. Mod saves live in `UserData/FlotsamMod/Saves`.
+3. Start through Epic. Check `MelonLoader/Latest.log` for `Mod 0.0.1.11`. Edit `UserData/FlotsamMod.cfg` while the game is closed. Mod saves live in `UserData/FlotsamMod/Saves`.
 
 ## Compatibility
 

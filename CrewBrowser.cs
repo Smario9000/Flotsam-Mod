@@ -63,7 +63,7 @@ namespace FlotsamMod
             catch (Exception e)
             {
                 roster = null;
-                StartingSupplies.Log?.Invoke("Using three previews and automatic extras. " + e.GetBaseException());
+                MelonLoader.MelonLogger.Warning("Using three previews and automatic extras. " + e.GetBaseException());
             }
         }
 
@@ -133,7 +133,7 @@ namespace FlotsamMod
             catch (Exception e)
             {
                 broken = true;
-                StartingSupplies.Log?.Invoke("Crew scrolling stopped. " + e.GetBaseException());
+                MelonLoader.MelonLogger.Warning("Crew scrolling stopped. " + e.GetBaseException());
             }
         }
 

@@ -1,8 +1,8 @@
 # Flotsam Mod
 
-**0.0.1.10 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.1.11 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.10/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.11/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
 **Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
 
@@ -30,7 +30,11 @@ The right panel shows the installed version and confirms when you are current. I
 
 Keep the menu open. A bundled Windows helper waits for Flotsam to exit, replaces `Mods/FlotsamMod.dll` and requests a fresh Epic launch. If the matching Epic installation cannot be found, it tries the local executable. If the launcher does not reopen the game, start it manually through Epic. Starting with updates initiated from 0.0.1.7, the helper clears the inherited MelonLoader flag and waits up to three minutes for the new mod to confirm setup. Check `restart.log` in the update folder. If you see a warning, check the loader log and save path before playing. The helper needs .NET Framework 4.7.2 or later and write access to Mods and UserData. No separate helper download is needed.
 
-**Recovery** — With the game closed, find the most recent update folder containing `FlotsamMod.previous` under `UserData/FlotsamMod/Updates`. Copy that file to Mods as `FlotsamMod.dll` to restore the preceding build. Keep only one mod DLL in Mods.
+**Recovery** — Updates started from 0.0.1.11 reuse `UserData/FlotsamMod/Updates/Updater`. The helper is rewritten only when missing or different from the embedded copy. The next download replaces the staged file. Before swapping the live mod, the installer verifies a copy of the outgoing DLL in `UserData/FlotsamMod/Updates/Backups/FlotsamMod-X.Y.Z.A.dll`. Identical backups are reused. Different files with the same version receive numbered suffixes. An archive failure stops the swap.
+
+To roll back, close Flotsam and wait for the updater to finish. Save the current DLL somewhere outside Mods. Copy the desired archive into Mods as `FlotsamMod.dll`, replacing the installed file. Keep exactly one copy in Mods. Check the full version in Latest.log and decline newer offers if staying on that build. Backups cover DLLs only. Keep separate copies of your saves and configs.
+
+The first upgrade from .10 uses the old helper. On startup the new mod imports valid FlotsamMod.previous files from recognized legacy folders. An active update folder stays until a later launch. Folders with unfamiliar files or incomplete installs may remain. Manual installs cannot recover DLLs already overwritten.
 
 Offline play still works. Network, rate-limit or verification failures are logged in `MelonLoader/Latest.log`. For a manual update use the Releases link above. The check considers the first 100 published release entries with four-part tags, the exact DLL asset name and a GitHub SHA-256 digest.
 
@@ -45,7 +49,19 @@ FoodPerExtraDrifter = 2
 FreshWaterPerExtraDrifter = 2
 TownViewArrowKeys = true
 TownMiniMap = true
+ShowFPS = true
+AdvancedFPS = true
 ```
+
+### Performance and console
+
+Press **F8** to show or hide the counter for this session. ShowFPS sets its startup state. Set AdvancedFPS to false for FPS only. The advanced view reports each second's average frame time, average rate of the slowest 1% of frames (rounded up), managed memory and the most expensive minimap refresh in that second. Managed memory excludes native and GPU memory. Map peak measures CPU time for chart refresh including texture submission. It excludes the final GUI draw.
+
+Compare a stationary town and a moving one at the same speed. Open the drifter list to hide the chart, then close the list to restore it. Compare several seconds each way. Repeat after five minutes. For a second control try TownMiniMap = false with the same save. Look for [Performance] in Latest.log every 15 seconds with the counter enabled.
+
+Edit **`UserData/FlotsamMod.Console.cfg`** separately with the game closed. Under `[ConsoleLogging]`, MainMod and Update default on. TownSteering, TownPhysics, TownEffects, TownheartLiquids, TownheartStorage, MiniMap and Performance default off. Under `[ConsoleLogging.Config]` each gameplay setting has its own switch. For example, FemaleOnly = false here hides its startup line in the console without changing the crew. All setting reports default on.
+
+Warnings and errors always use MelonLoader. Muted information is appended directly to MelonLoader/Latest.log using the shared file behavior of MelonLoader 0.7.5. If that fails, the mod warns and uses normal console logging. The loader's separate dated logs may omit muted lines.
 
 ### Town minimap
 

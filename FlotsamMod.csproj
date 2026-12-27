@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
-    <Version>0.0.1.10</Version>
+    <Version>0.0.1.11</Version>
     <InformationalVersion>$(Version)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AssemblyVersion>$(Version)</AssemblyVersion>
@@ -12,6 +12,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="FlotsamMod.cs" />
+    <Compile Include="Installer/Archive.cs" />
+    <Compile Include="Diagnostics.cs" />
     <Compile Include="Updater.cs" />
     <Compile Include="TownSteering.cs" />
     <Compile Include="Helm.cs" />

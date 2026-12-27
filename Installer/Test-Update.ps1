@@ -68,7 +68,7 @@ foreach ($mode in 'cancel','install') {
         Remove-Item "$root\quit","$root\running"
     } else {
         Wait-TestFile restarted
-        if ((Get-FileHash $target).Hash -ne $hash -or (Get-FileHash "$work\FlotsamMod.previous").Hash -ne $old) {
+        if ((Get-FileHash $target).Hash -ne $hash -or (Get-FileHash "$root\Backups\FlotsamMod-0.0.0.1.dll").Hash -ne $old) {
             throw "Installed file or backup is incorrect"
         }
     }

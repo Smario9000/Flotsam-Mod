@@ -153,7 +153,7 @@ namespace FlotsamMod
             if (reason == lastReason && DateTime.UtcNow < nextReport) return;
             nextReport = DateTime.UtcNow.AddSeconds(15);
             lastReason = reason;
-            StartingSupplies.Log?.Invoke("Town steering: " + reason);
+            ConsoleInfo.Info("TownSteering","Town steering: " + reason);
         }
 
         // Epic 1.0.1f10 uses ConstructionRadius for planned mouse destinations.
@@ -288,7 +288,7 @@ namespace FlotsamMod
             if (!helm.Moving && DateTime.UtcNow >= nextPhysics)
             {
                 nextPhysics = DateTime.UtcNow.AddSeconds(15);
-                StartingSupplies.Log?.Invoke("Town physics: " + mode +
+                ConsoleInfo.Info("TownPhysics","Town physics: " + mode +
                     ", mass " + Get(body,"mass") + ", damping " + Get(body,"linearDamping") +
                     ", time scale " + Time.timeScale);
             }

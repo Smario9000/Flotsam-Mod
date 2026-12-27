@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.1.11 — Town minimap performance and updater backups
+
+1. A player saw town view slow down after extended travel, especially with the minimap visible. The old biome dictionary packed X and Z into a long. XOR hashing can place many nearby coordinates in the same bucket. It also cleared all entries at 180,000 samples. Replace it with a fixed 256 × 256 grid. Each slot checks both coordinates before reuse. Tile changes invalidate cached biome types. No memory leak has been established.
+2. Scan resources and fog meshes every half-second while visible. Skip distant meshes and stop sampling once fog reaches zero. Reproject stored markers on turns and travel up to ten times per second. Skip redundant redraws at anchor and rescan when the chart reopens. Resource amounts can trail by one scan. Camera, steering, battery and effects stay unchanged to isolate performance. The stationary propeller remains open.
+3. Add the F8 counter and 15-second performance summaries. Simulated redraw timing improved in local checks. Actual FPS and long sessions need a game test.
+4. Move console visibility into its own file. Split food and fresh water config reports so each can be filtered. Route failures through warnings and keep muted information in Latest.log. See the guide for file access fallback.
+5. Replace random staging directories with Updates/Updater. Clear stale handshake files under a helper lock. Check installer bytes before rewriting. Archive the verified outgoing version before replacement, preserve distinct same-version copies, and retain the archive even if verification forces rollback. Import old backups and retire recognized completed work folders only. No automatic expiration of archived DLLs.
+6. Local simulated tests cover stale pins, turning, depletion, reappearance, file-only output, per-setting filters, archive collisions, legacy import and earlier gameplay behavior. Windows automation checks the bundled installer with a stand-in game.
+
 ## 0.0.1.10 — Town steering and resource chart preview
 
 1. The 0.0.1.9 footage showed the ocean sliding past the town in jumps. The old control loop repositioned it at most ten times per second and stopped as soon as the key was released. Integrate forward, reverse and turning velocities over elapsed time, with up to 60 world updates per second. Bound long frames so a loading stall cannot launch the town across a bay.

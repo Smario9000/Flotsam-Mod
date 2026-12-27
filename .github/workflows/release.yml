@@ -35,5 +35,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease \
             --title "Flotsam Mod $VERSION — Gameplay" \
-            --notes "Windows Mono preview. Try smoother town steering with coasting and distance-based battery use. The minimap adds biome boundaries and resource counts on hover. Movement effects depend on the installed town model. Back up your saves before testing. See the [installation instructions](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/GUIDE.md) and [changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md). In-game verification pending." \
+            --notes "Windows Mono preview. Reduced town minimap work, F8 performance display, separate FlotsamMod.Console.cfg and versioned DLL backups. Boat physics unchanged. Back up your saves before testing. See the [installation instructions](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/GUIDE.md) and [changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md). In-game verification pending." \
             "bin/Release/net472/FlotsamMod.dll"

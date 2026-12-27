@@ -20,15 +20,17 @@ namespace FlotsamMod
         {
             StartingSupplies.CheckStorage();
             Updater.Tick();
+            Meter.Tick();
         }
 
-        public override void OnGUI() { CrewBrowser.Draw(); Updater.Draw(); MiniMap.Draw(); }
+        public override void OnGUI() { CrewBrowser.Draw(); Updater.Draw(); MiniMap.Draw(); Meter.Draw(); }
 
         public override void OnInitializeMelon()
         {
-            try { Updater.Start(Assembly.Load("Assembly-CSharp"), message => LoggerInstance.Msg(message)); }
+            ConsoleInfo.Init(MelonEnvironment.UserDataDirectory, message => LoggerInstance.Msg(message));
+            try { Updater.Start(Assembly.Load("Assembly-CSharp"), message => ConsoleInfo.Info("Update",message)); }
             catch (Exception error) { LoggerInstance.Warning("Update check unavailable. " + error.Message); }
-            LoggerInstance.Msg("Mod " + typeof(Main).Assembly.GetName().Version +
+            ConsoleInfo.Info("MainMod","Mod " + typeof(Main).Assembly.GetName().Version +
                 " | Flotsam " + UnityInformationHandler.GameVersion);
             try
             {
@@ -38,26 +40,31 @@ namespace FlotsamMod
                 // Install before the profile enumerates saves. A partial redirect
                 // could make a community visible in one place and save it elsewhere.
                 Saves.Install(game, data);
-                LoggerInstance.Msg("Save folder = " + Saves.Root);
+                ConsoleInfo.Info("MainMod","Save folder = " + Saves.Root);
                 if (female) Drifters.Install(game);
-                LoggerInstance.Msg("FemaleOnly = " + female);
-                StartingSupplies.Log = message => LoggerInstance.Msg(message);
+                ConsoleInfo.Config("FemaleOnly",female);
+                StartingSupplies.Log = message => ConsoleInfo.Info("MainMod",message);
+                StartingSupplies.Warning = message => LoggerInstance.Warning(message);
                 StartingSupplies.Install(game);
                 StartingCrew.Install(game);
-                LoggerInstance.Msg("TownViewArrowKeys = " + Settings.TownViewArrowKeys);
+                ConsoleInfo.Config("TownViewArrowKeys",Settings.TownViewArrowKeys);
                 if (Settings.TownViewArrowKeys)
                 {
                     try { TownSteering.Install(game, message => LoggerInstance.Warning(message)); }
                     catch (Exception e) { LoggerInstance.Warning("Town steering unavailable. " + e); }
                 }
-                LoggerInstance.Msg("StartingCharacters = " + Settings.StartingCharacters);
-                LoggerInstance.Msg("TownMiniMap = " + Settings.TownMiniMap);
+                ConsoleInfo.Config("StartingCharacters",Settings.StartingCharacters);
+                ConsoleInfo.Config("TownMiniMap",Settings.TownMiniMap);
                 if (Settings.TownMiniMap)
                 {
                     try { MiniMap.Install(game, message => LoggerInstance.Warning(message)); }
                     catch (Exception e) { LoggerInstance.Warning("Minimap unavailable. " + e); }
                 }
-                LoggerInstance.Msg($"Per extra drifter = {Settings.FoodPerExtraDrifter} food, {Settings.FreshWaterPerExtraDrifter} fresh water");
+                ConsoleInfo.Config("FoodPerExtraDrifter",Settings.FoodPerExtraDrifter);
+                ConsoleInfo.Config("FreshWaterPerExtraDrifter",Settings.FreshWaterPerExtraDrifter);
+                ConsoleInfo.Config("ShowFPS",Meter.Show);
+                ConsoleInfo.Config("AdvancedFPS",Meter.Advanced);
+                ConsoleInfo.Info("MiniMap",Settings.TownMiniMap ? "Chart enabled" : "Chart disabled");
                 Updater.ConfirmStartup(data);
             }
             catch (Exception error)
@@ -90,6 +97,8 @@ namespace FlotsamMod
                 File.WriteAllText(file, "# Restart after editing.\nFemaleOnly = true\n" + CrewDefault + FoodDefault + WaterDefault + KeysDefault + MapDefault);
 
             bool? female = null;
+            bool hasShow = false, hasAdvanced = false;
+            Meter.Show = Meter.Advanced = true;
             bool hasFood = false, hasWater = false;
             FoodPerExtraDrifter = FreshWaterPerExtraDrifter = 2;
             bool hasCrew = false, hasKeys = false, hasMap = false;
@@ -101,6 +110,8 @@ namespace FlotsamMod
                 var pair = raw.Split('#')[0].Split(new[] { '=' }, 2);
                 if (pair.Length != 2) continue;
                 string key = pair[0].Trim(), value = pair[1].Trim();
+                if (key.Equals("ShowFPS",StringComparison.OrdinalIgnoreCase)) { hasShow = true; Meter.Show = !bool.TryParse(value,out bool on) || on; }
+                if (key.Equals("AdvancedFPS",StringComparison.OrdinalIgnoreCase)) { hasAdvanced = true; Meter.Advanced = !bool.TryParse(value,out bool on) || on; }
                 if (key.Equals("FemaleOnly", StringComparison.OrdinalIgnoreCase)
                     && bool.TryParse(value, out bool enabled)) female = enabled;
                 if (key.Equals("FoodPerExtraDrifter", StringComparison.OrdinalIgnoreCase))
@@ -130,7 +141,7 @@ namespace FlotsamMod
             // Keep supplies beside the crew count on upgrade. Preserve the
             // player's comments, settings and line endings. Don't truncate the
             // existing file if writing the new settings fails.
-            if (!hasCrew || !hasKeys || !hasMap || !hasFood || !hasWater)
+            if (!hasCrew || !hasKeys || !hasMap || !hasFood || !hasWater || !hasShow || !hasAdvanced)
             {
                 try
                 {
@@ -145,6 +156,8 @@ namespace FlotsamMod
                         : original + nl + (CrewDefault + supplies).Replace("\n",nl);
                     if (!hasKeys || !hasMap)
                         updated += nl + ((hasKeys ? "" : KeysDefault) + (hasMap ? "" : MapDefault)).Replace("\n",nl);
+                    if (!hasShow) updated += nl + "# F8 toggles the FPS counter for this session." + nl + "ShowFPS = true" + nl;
+                    if (!hasAdvanced) updated += nl + "AdvancedFPS = true" + nl;
                     string temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
                     try
                     {
@@ -264,6 +277,7 @@ namespace FlotsamMod
     internal static class StartingSupplies
     {
         internal static Action<string> Log;
+        internal static Action<string> Warning;
         private static PropertyInfo town, buildable, inventory, count, capacity, hasRoom, player;
         private static MethodInfo getStorage, hasStorage, route, restore, available, matching, unreserved;
         private static PropertyInfo locked, destination, project;
@@ -354,7 +368,7 @@ namespace FlotsamMod
                 var completed = tracked[__instance];
                 tracked.Remove(__instance);
                 announced.Remove(__instance);
-                Log?.Invoke("Townheart overflow cleared for " + (drinkTag.Equals(completed) ? "water" : "food"));
+                ConsoleInfo.Info(drinkTag.Equals(completed) ? "TownheartLiquids" : "TownheartStorage","Townheart overflow cleared for " + (drinkTag.Equals(completed) ? "water" : "food"));
             }
         }
 
@@ -433,7 +447,7 @@ namespace FlotsamMod
                 }
                 if (water && supply == null && drinks.Count == 1)
                     foreach (var only in drinks) supply = only;
-                if (supply == null) { Log?.Invoke($"No unique starter {label} found. Bonus skipped."); return; }
+                if (supply == null) { Warning?.Invoke($"No unique starter {label} found. Bonus skipped."); return; }
                 var inv = TownInventory();
                 var item = game.GetType("Item", true);
                 var first = Activator.CreateInstance(item, supply);
@@ -442,16 +456,16 @@ namespace FlotsamMod
                 var kind = route.Invoke(inv, new[] { first, storageType });
                 if (!(bool)hasStorage.Invoke(inv, new[] { kind }))
                 {
-                    Log?.Invoke($"Townheart lacks {kind} storage. Skipping {label}.");
+                    Warning?.Invoke($"Townheart lacks {kind} storage. Skipping {label}.");
                     return;
                 }
                 var sub = getStorage.Invoke(inv, new[] { kind });
                 for (; added < bonus; added++)
                     restore.Invoke(inv, new[] { added == 0 ? first : Activator.CreateInstance(item, supply), sub });
                 if (Excess(sub) > 0) Track(sub, kind);
-                Log?.Invoke($"Starting {label} added = {added}. Townheart {kind} = {count.GetValue(sub)}/{capacity.GetValue(sub)}");
+                ConsoleInfo.Info(kind.Equals(liquidType) ? "TownheartLiquids" : "TownheartStorage",$"Starting {label} added = {added}. Townheart {kind} = {count.GetValue(sub)}/{capacity.GetValue(sub)}");
             }
-            catch (Exception e) { Log?.Invoke($"Starting {label} stopped after {added}. " + e.GetBaseException().Message); }
+            catch (Exception e) { Warning?.Invoke($"Starting {label} stopped after {added}. " + e.GetBaseException().Message); }
         }
 
         // TownheartStorage.Finish registers a separate StorageResourceProvider
@@ -479,7 +493,7 @@ namespace FlotsamMod
         private static void Track(object sub, object kind)
         {
             tracked[sub] = kind.Equals(liquidType) ? drinkTag : foodTag;
-            Log?.Invoke($"Townheart {kind} overflow = {Excess(sub)}. Waiting for hauling and storage.");
+            ConsoleInfo.Info(kind.Equals(liquidType) ? "TownheartLiquids" : "TownheartStorage",$"Townheart {kind} overflow = {Excess(sub)}. Waiting for hauling and storage.");
         }
 
         private static DateTime nextError;
@@ -487,7 +501,7 @@ namespace FlotsamMod
         {
             if (DateTime.UtcNow < nextError) return;
             nextError = DateTime.UtcNow.AddSeconds(30);
-            Log?.Invoke("Overflow hauling check failed. " + error.GetBaseException());
+            Warning?.Invoke("Overflow hauling check failed. " + error.GetBaseException());
         }
 
         // 0.0.1.5 attempted a direct TakeItem/AddItem. The reported 30/20
@@ -518,7 +532,7 @@ namespace FlotsamMod
                     // cannot qualify. Avoid using aggregate free space here.
                     var choices = (System.Collections.ICollection)available.Invoke(owner, new[] { item });
                     if (choices == null || choices.Count == 0) continue;
-                    if (announced.Add(sub)) Log?.Invoke($"Townheart {tag} overflow offered for hauling.");
+                    if (announced.Add(sub)) ConsoleInfo.Info(drinkTag.Equals(tag) ? "TownheartLiquids" : "TownheartStorage",$"Townheart {tag} overflow offered for hauling.");
                     return item;
                 }
             }

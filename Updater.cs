@@ -123,15 +123,27 @@ namespace FlotsamMod
         {
             var bytes = Get(asset.browser_download_url, asset.size);
             Verify(bytes, asset);
-            var dir = Directory.CreateDirectory(Path.Combine(data, "FlotsamMod", "Updates", Guid.NewGuid().ToString("N"))).FullName;
+            var dir = Directory.CreateDirectory(Path.Combine(data, "FlotsamMod", "Updates", "Updater")).FullName;
+            // The helper holds a lock while waiting for exit and restart.
+            using (File.Open(Path.Combine(dir,"active.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None))
+            {
+                foreach (var flag in new[]{"ready","install","pending","loaded"})
+                    File.Delete(Path.Combine(dir,flag));
+            }
             var path = Path.Combine(dir, "FlotsamMod.download");
             File.WriteAllBytes(path, bytes);
             var name = AssemblyName.GetAssemblyName(path);
             if (name.Name != "FlotsamMod" || name.Version != asset.Version)
                 throw new InvalidDataException("The DLL does not match its release tag.");
             using (var resource = typeof(Updater).Assembly.GetManifestResourceStream("FlotsamMod.Installer.exe"))
-            using (var installer = File.Create(Path.Combine(dir, "FlotsamMod.Installer.exe")))
-                resource.CopyTo(installer);
+            using (var buffer = new MemoryStream())
+            {
+                resource.CopyTo(buffer);
+                string helperPath = Path.Combine(dir, "FlotsamMod.Installer.exe");
+                byte[] expected = buffer.ToArray();
+                if (!File.Exists(helperPath) || !System.Linq.Enumerable.SequenceEqual(expected,File.ReadAllBytes(helperPath)))
+                    File.WriteAllBytes(helperPath,expected);
+            }
             return dir;
         }
 
@@ -146,12 +158,39 @@ namespace FlotsamMod
                 foreach (var dir in Directory.GetDirectories(path))
                 {
                     var request = Path.Combine(dir, "pending");
+                    // The old installer can still be running on the first
+                    // launch of .11. Preserve its handshake and archive now.
+                    if (Guid.TryParseExact(Path.GetFileName(dir),"N",out _) &&
+                        (File.GetAttributes(dir) & FileAttributes.ReparsePoint) == 0)
+                    {
+                        try { Migrate(dir,path); }
+                        catch (Exception e) { MelonLoader.MelonLogger.Warning("Old update retained. " + e.Message); }
+                    }
                     if (File.Exists(request) && File.ReadAllText(request) == Installed.ToString() &&
                         DateTime.UtcNow - File.GetLastWriteTimeUtc(request) < TimeSpan.FromMinutes(4))
                         File.WriteAllText(Path.Combine(dir, "loaded"), Installed.ToString());
                 }
             }
-            catch (Exception e) { log?.Invoke("Cannot confirm restart. " + e.Message); }
+            catch (Exception e) { MelonLoader.MelonLogger.Warning("Cannot confirm restart. " + e.Message); }
+        }
+
+        private static void Migrate(string dir,string updates)
+        {
+            var previous = Path.Combine(dir,"FlotsamMod.previous");
+            if (!File.Exists(previous) || !File.Exists(Path.Combine(dir,"FlotsamMod.Installer.exe"))) return;
+            FlotsamModInstaller.Archive.Save(previous,updates);
+            if (File.Exists(Path.Combine(dir,"pending"))) return;
+            // .5 and .6 predate startup acknowledgement. Only retire their
+            // completed install directories after the helper has exited.
+            if (!File.Exists(Path.Combine(dir,"loaded")) &&
+                !(File.Exists(Path.Combine(dir,"install")) && File.Exists(Path.Combine(dir,"ready")) &&
+                  !File.Exists(Path.Combine(dir,"restart.log")))) return;
+            var known = new[]{"FlotsamMod.previous","FlotsamMod.Installer.exe","restart.log","ready","install","loaded"};
+            foreach (string entry in Directory.GetFileSystemEntries(dir))
+                if (Array.IndexOf(known, Path.GetFileName(entry)) < 0) return;
+            File.Delete(Path.Combine(dir,"FlotsamMod.Installer.exe"));
+            foreach (string name in known) File.Delete(Path.Combine(dir,name));
+            Directory.Delete(dir,false);
         }
 
         private static Action<string> log;
@@ -265,7 +304,7 @@ namespace FlotsamMod
                 helper?.Dispose();
                 helper = null;
                 failed = true;
-                log("Update unavailable. " + error.GetBaseException().Message);
+                MelonLoader.MelonLogger.Warning("Update unavailable. " + error.GetBaseException().Message);
             }
         }
 

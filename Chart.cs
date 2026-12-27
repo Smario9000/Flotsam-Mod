@@ -50,7 +50,11 @@ namespace FlotsamMod
             float a = 1;
             // Adjacent tiles overlap at the padded edges. Only reveal water
             // that has actually been cleared on a live, non-padding mesh.
-            for (int i=0; i<Grids.Count; i++) a = Math.Min(a, Grids[i].Sample(wx,wz));
+            for (int i=0; i<Grids.Count; i++)
+            {
+                a = Math.Min(a, Grids[i].Sample(wx,wz));
+                if (a <= 0) return 0;
+            }
             return a;
         }
 
@@ -119,22 +123,25 @@ namespace FlotsamMod
                     if (i*i+j*j<=r*r) Pixels[(Height-1-cy-j)*Width+cx+i]=color;
         }
 
-        internal bool Mark(float wx, float wz, bool land, bool scouted, object spawner)
+        internal sealed class Marker
         {
-            float dx = wx-x, dz = wz-z;
-            if (!scouted || dx*dx+dz*dz > 500*500 || Fog(wx,wz) >= .98f) return false;
+            internal float X,Z;
+            internal ChartData.Pin Pin;
+        }
+
+        internal void Redraw(Marker marker)
+        {
+            float dx = marker.X-x, dz = marker.Z-z;
+            if (dx*dx+dz*dz > 500*500 || Fog(marker.X,marker.Z) >= .98f) return;
             int col = CX+(int)Math.Round((dx*fz-dz*fx)/Units);
             int row = CY-(int)Math.Round((dx*fx+dz*fz)/Units);
-            if (land) Symbol(col,row,true);
-            else
-            {
-                var pin = Data.Read(spawner,col,row);
-                if (pin == null) return false;
-                Data.Pins.Add(pin);
-                Disc(col,row,10,pin.Polluted ? Red : Foam);
-                Disc(col,row,8,Ink);
-            }
-            return true;
+            var pin = marker.Pin;
+            if (pin == null) { Symbol(col,row,true); return; }
+            pin.X=col;
+            pin.Y=row;
+            Data.Pins.Add(pin);
+            Disc(col,row,10,pin.Polluted ? Red : Foam);
+            Disc(col,row,8,Ink);
         }
 
         private void Symbol(int col,int row,bool land)

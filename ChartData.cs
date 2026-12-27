@@ -18,7 +18,12 @@ namespace FlotsamMod
         internal readonly List<Pin> Pins = new List<Pin>();
         private object auditor, world;
         private MethodInfo reset, count;
-        private readonly Dictionary<long, int> samples = new Dictionary<long, int>();
+        // Int64.GetHashCode XORs both coordinates on Mono. Nearby grid
+        // cells can form long collision chains as more water is explored.
+        // One slot per cell in a rolling square, with full coordinate tags
+        // so wrapping at negative coordinates can never alias another biome.
+        private readonly long[] keys = new long[256*256];
+        private readonly int[] samples = new int[256*256];
         private readonly List<object> tiles = new List<object>();
         private readonly List<Region> regions = new List<Region>();
         private sealed class Region
@@ -43,7 +48,7 @@ namespace FlotsamMod
             }
             if (!changed && n == tiles.Count) return;
             tiles.Clear();
-            samples.Clear();
+            Array.Clear(samples,0,samples.Length);
             regions.Clear();
             world = current;
             auditor = null;
@@ -72,13 +77,15 @@ namespace FlotsamMod
             if (regions.Count == 0) return 0;
             int i = (int)Math.Round(x/5), j = (int)Math.Round(z/5);
             long key = ((long)i<<32) | (uint)j;
-            if (samples.TryGetValue(key,out int kind)) return kind;
+            int index = (i & 255) | ((j & 255) << 8);
+            if (samples[index] != 0 && keys[index] == key) return samples[index]-1;
+            int kind = 0;
             var point = new Vector2(i*5,j*5);
             foreach (var region in regions)
                 if (region.Bounds.Contains(point) && region.Contains(point))
                 { kind = region.Kind; break; }
-            if (samples.Count >= 180000) samples.Clear();
-            samples[key] = kind;
+            keys[index] = key;
+            samples[index] = kind + 1;
             return kind;
         }
 

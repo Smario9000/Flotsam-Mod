@@ -20,6 +20,7 @@ namespace FlotsamModInstaller
             bool replaced = false;
             try
             {
+                using (File.Open(Path.Combine(folder, "active.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
                 using (var game = Process.GetProcessById(int.Parse(args[0])))
                 {
                     string exe = game.MainModule.FileName;
@@ -28,18 +29,19 @@ namespace FlotsamModInstaller
                     string root = Path.GetDirectoryName(exe);
                     string target = Path.Combine(root, "Mods", "FlotsamMod.dll");
                     string incoming = Path.Combine(folder, "FlotsamMod.download");
-                    string backup = Path.Combine(folder, "FlotsamMod.previous");
                     var version = Version.Parse(args[1]);
                     Validate(incoming, target, version, args[2]);
                     File.WriteAllText(Path.Combine(folder, "ready"), "ready");
                     if (!game.WaitForExit(120000) || !File.Exists(Path.Combine(folder, "install"))) return;
                     Validate(incoming, target, version, args[2]);
-                    File.Replace(incoming, target, backup);
+                    var backup = Archive.Save(target, Directory.GetParent(folder.TrimEnd(Path.DirectorySeparatorChar)).FullName);
+                    File.Replace(incoming, target, null);
                     replaced = true;
                     try { Verify(target, version, args[2]); }
                     catch
                     {
-                        File.Replace(backup, target, null);
+                        File.Copy(backup, incoming, true);
+                        File.Replace(incoming, target, null);
                         replaced = false;
                         throw;
                     }
