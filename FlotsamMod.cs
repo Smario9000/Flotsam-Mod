@@ -57,6 +57,7 @@ namespace FlotsamMod
                     try { MiniMap.Install(game, message => LoggerInstance.Warning(message)); }
                     catch (Exception e) { LoggerInstance.Warning("Minimap unavailable. " + e); }
                 }
+                LoggerInstance.Msg($"Per extra drifter = {Settings.FoodPerExtraDrifter} food, {Settings.FreshWaterPerExtraDrifter} fresh water");
                 Updater.ConfirmStartup(data);
             }
             catch (Exception error)
@@ -69,6 +70,12 @@ namespace FlotsamMod
     internal static class Settings
     {
         internal static int StartingCharacters { get; private set; }
+        internal static int FoodPerExtraDrifter { get; private set; }
+        internal static int FreshWaterPerExtraDrifter { get; private set; }
+        private const string FoodDefault = "# Extra food per drifter above three (0-100).\nFoodPerExtraDrifter = 2\n";
+        private const string WaterDefault = "# Extra fresh water per drifter above three (0-100).\nFreshWaterPerExtraDrifter = 2\n";
+        internal static int ParseRate(string value) =>
+            int.TryParse(value, out int rate) && rate >= 0 && rate <= 100 ? rate : 2;
         internal static bool TownViewArrowKeys { get; private set; }
         internal static bool TownMiniMap { get; private set; }
         private const string MapDefault = "# Show the compass and explored waters in town view.\nTownMiniMap = true\n";
@@ -80,9 +87,11 @@ namespace FlotsamMod
             Directory.CreateDirectory(data);
             string file = Path.Combine(data, "FlotsamMod.cfg");
             if (!File.Exists(file))
-                File.WriteAllText(file, "# Restart after editing.\nFemaleOnly = true\n" + CrewDefault);
+                File.WriteAllText(file, "# Restart after editing.\nFemaleOnly = true\n" + CrewDefault + FoodDefault + WaterDefault + KeysDefault + MapDefault);
 
             bool? female = null;
+            bool hasFood = false, hasWater = false;
+            FoodPerExtraDrifter = FreshWaterPerExtraDrifter = 2;
             bool hasCrew = false, hasKeys = false, hasMap = false;
             TownMiniMap = true;
             TownViewArrowKeys = true;
@@ -94,6 +103,16 @@ namespace FlotsamMod
                 string key = pair[0].Trim(), value = pair[1].Trim();
                 if (key.Equals("FemaleOnly", StringComparison.OrdinalIgnoreCase)
                     && bool.TryParse(value, out bool enabled)) female = enabled;
+                if (key.Equals("FoodPerExtraDrifter", StringComparison.OrdinalIgnoreCase))
+                {
+                    hasFood = true;
+                    FoodPerExtraDrifter = ParseRate(value);
+                }
+                if (key.Equals("FreshWaterPerExtraDrifter", StringComparison.OrdinalIgnoreCase))
+                {
+                    hasWater = true;
+                    FreshWaterPerExtraDrifter = ParseRate(value);
+                }
                 if (key.Equals("TownMiniMap", StringComparison.OrdinalIgnoreCase))
                 {
                     hasMap = true;
@@ -108,14 +127,35 @@ namespace FlotsamMod
                 hasCrew = true;
                 StartingCharacters = ParseCount(value);
             }
-            // Append once to older configs. A read-only file should never prevent
-            // save redirection or silently switch players to the vanilla library.
-            if (!hasCrew || !hasKeys || !hasMap)
+            // Keep supplies beside the crew count on upgrade. Preserve the
+            // player's comments, settings and line endings. Don't truncate the
+            // existing file if writing the new settings fails.
+            if (!hasCrew || !hasKeys || !hasMap || !hasFood || !hasWater)
             {
-                try { File.AppendAllText(file, "\n" + (hasCrew ? "" : CrewDefault) + (hasKeys ? "" : KeysDefault) + (hasMap ? "" : MapDefault)); }
-                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                try
                 {
-                    MelonLogger.Warning("Could not append missing settings. Using defaults. " + e.Message);
+                    var original = File.ReadAllText(file);
+                    string nl = original.Contains("\r\n") ? "\r\n" : "\n";
+                    string supplies = (hasFood ? "" : FoodDefault) + (hasWater ? "" : WaterDefault);
+                    var crew = System.Text.RegularExpressions.Regex.Match(original,
+                        @"(?im)^[ \t]*StartingCharacters[ \t]*=[^\r\n]*");
+                    string updated = crew.Success
+                        ? original.Insert(crew.Index+crew.Length, supplies.Length == 0 ? "" :
+                            nl + supplies.TrimEnd('\n').Replace("\n", nl))
+                        : original + nl + (CrewDefault + supplies).Replace("\n",nl);
+                    if (!hasKeys || !hasMap)
+                        updated += nl + ((hasKeys ? "" : KeysDefault) + (hasMap ? "" : MapDefault)).Replace("\n",nl);
+                    string temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                    try
+                    {
+                        File.WriteAllText(temp, updated);
+                        File.Replace(temp, file, null);
+                    }
+                    finally { if (File.Exists(temp)) File.Delete(temp); }
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is NotSupportedException)
+                {
+                    MelonLogger.Warning("Could not add missing settings. Using defaults. " + e.Message);
                 }
             }
             if (!female.HasValue) MelonLogger.Warning("Missing or invalid FemaleOnly. Using false until corrected.");
@@ -329,12 +369,14 @@ namespace FlotsamMod
 
         internal static void Grant(Assembly game)
         {
-            int bonus = 2 * Math.Max(0, Settings.StartingCharacters - 3);
-            if (bonus == 0) return;
+            int extra = Math.Max(0, Settings.StartingCharacters - 3);
+            if (extra == 0) return;
             tracked.Clear();
             announced.Clear();
-            Give(game, bonus, false);
-            Give(game, bonus, true);
+            if (Settings.FoodPerExtraDrifter > 0)
+                Give(game, extra * Settings.FoodPerExtraDrifter, false);
+            if (Settings.FreshWaterPerExtraDrifter > 0)
+                Give(game, extra * Settings.FreshWaterPerExtraDrifter, true);
             nextCheck = DateTime.UtcNow.AddSeconds(3);
         }
 

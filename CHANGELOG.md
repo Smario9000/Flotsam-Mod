@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.1.9 — Town travel hotfix and starting supply settings
+
+1. A player on 0.0.1.8 could turn in town and travel on the map, but both forward and reverse failed in town. The log confirmed arrow steering was enabled. That build silently discarded blocked steps, so the exact cause in this save remains unconfirmed.
+2. The old check borrowed the mouse route planner’s construction radius. A nearby island inside that radius could reject both directions even when the raft was clear. Town steering now uses the same construction outlines that WorldMapTownheartPhycis2D.AddConstruction supplies to the map colliders. Check moving raft corners against land and island corners against the raft, accounting for the tile offset. Check the destination in the X/Z plane before committing a step. This approximates collisions during translation while the map simulation sleeps. Use map mode for tight turns.
+3. Log direction or blocking reason under `Town steering:` with a 15-second repeat limit. Keep the engine range, energy cost, map handoff and shared scouting updates. The player confirmed that the 0.0.1.8 minimap worked in town. Its display is unchanged.
+4. For [issue #2](https://github.com/Smario9000/Flotsam-Mod/issues/2), replace the fixed two-unit multiplier with `FoodPerExtraDrifter` and `FreshWaterPerExtraDrifter`. Each defaults to 2 and accepts 0–100. Preserve the first three drifters’ base supplies. Add missing keys beside the crew count once while retaining comments and existing choices. Apply bonuses to new games and tutorials only. Keep overflow hauling independent for each hold.
+5. Simulations covered forward and reverse beside a nearby island, a thin shoreline crossing a walkway, reversing away, stern contact, energy use, existing map synchronization, independent and zero bonuses, invalid rates and repeated config migration. The actual Epic save and live physics still need an in-game check.
+
 ## 0.0.1.8 — Town minimap and map position handoff
 
 1. Add `TownMiniMap = true` to existing and new configurations. Draw a 320 × 296 chart at 1080p, scaled to the display above the bottom-right toolbar. The read-only chart refreshes up to ten times a second during continuous display. It does not activate the map camera or intercept clicks.

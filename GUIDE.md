@@ -1,8 +1,8 @@
 # Flotsam Mod
 
-**0.0.1.8 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.1.9 · Windows gameplay build** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.8/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download the gameplay DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.9/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
 **Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
 
@@ -41,6 +41,8 @@ On first launch the mod creates `UserData\FlotsamMod.cfg` beside the game's Mods
 ```ini
 FemaleOnly = true
 StartingCharacters = 3
+FoodPerExtraDrifter = 2
+FreshWaterPerExtraDrifter = 2
 TownViewArrowKeys = true
 TownMiniMap = true
 ```
@@ -57,7 +59,7 @@ Opening a right-side indicator list hides the entire chart. Close the list to br
 
 Back up your save before trying this experimental control. In normal, unpaused town view, hold **↑** to go forward, **↓** to reverse, **←** to turn left or **→** to turn right. You can steer while driving. Release the arrows to stop issuing steps. The heading follows the yellow boat, independent of camera direction. Map controls stay unchanged.
 
-Small steps use engine range and energy. Leaving an interaction area can cancel work as it does when traveling on the map. The map’s physics are inactive in town view, so the mod checks bounds, obstacles and landmark clearance separately. Use map mode near land or if movement stops. Check your heading and position on the map after trying a short trip in open water. Set `TownViewArrowKeys = false` and restart to disable this feature. If steering encounters an exception it switches off for the session and logs the error.
+Small steps use engine range and energy. Leaving an interaction area can cancel work as it does when traveling on the map. The map’s physics are inactive in town view, so the mod checks the map boundaries and sweeps the raft’s construction footprints against landmark outlines. If movement stalls, look for `Town steering:` in `MelonLoader/Latest.log` after pressing ↑ or ↓. Each direction or blocking reason is logged when it changes, with repeated messages limited to once every 15 seconds. Use map mode near land or if movement stops. Check your heading and position on the map after trying a short trip in open water. Set `TownViewArrowKeys = false` and restart to disable this feature. If steering encounters an exception it switches off for the session and logs the error.
 
 ### Starting crew
 
@@ -71,7 +73,9 @@ Enter a whole number from 3 through 100. The default is 3. Invalid values fall b
 
 ### Starting food and fresh water
 
-Each starting drifter above three adds **two food items and two units of fresh water**. A starting crew of ten gets 14 extra food and 14 extra fresh water. No new setting is required. This applies to new games and tutorials. Loading a save or rescuing someone later earns no bonus.
+Each starting drifter above three adds **two food items and two units of fresh water by default**. Adjust `FoodPerExtraDrifter` and `FreshWaterPerExtraDrifter` independently in `UserData/FlotsamMod.cfg`. Restart after editing. Use whole numbers from 0 to 100. Zero disables just that bonus. Invalid values fall back to 2. The upper limit guards against accidental large item counts. High values can slow startup and overfill storage.
+
+For eight drifters, five qualify for bonuses. Rates of 3 food and 1 fresh water add 15 food and 5 fresh water on top of the original supplies. This applies to new games and tutorials. Loading a save or rescuing someone later earns no bonus.
 
 The mod uses the first food and looks for fresh water in the starting supplies. It prefers the water name or localization key and falls back to a single drinkable liquid when the name is unavailable. The bonus goes directly into the Townheart, even above its current capacity. For example, 50 original items plus 194 food gives 244/100. At 100/100 the Townheart is still full. At 99/100 one ordinary deposit fits. The mod offers unreserved overflow to the game's hauling system when compatible finished storage has room. At 30/20 water, a new empty tank with ten free spaces can receive up to ten units. A drifter needs time and access to collect them. Consumption can reduce that amount. The log line `Townheart Drink overflow offered for hauling` means the game saw a candidate. Check the tank to confirm delivery. Water tanks and dry storage track their limits independently. It never raises the storage limit.
 
