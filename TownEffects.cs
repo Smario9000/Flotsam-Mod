@@ -20,7 +20,7 @@ namespace FlotsamMod
         private static string visualNames;
 
         // WorldMapTownheart.OnStartMove uses MovingAudio. Its emitter is attached
-        // to the sleeping map. Use a separate event on the live town engine and
+        // to the sleeping map. Use the map event without a 3D source and
         // never interrupt Engine._engineEventEmitter (the game's idle sound).
         private static void StartSound(Component source, object marker)
         {
@@ -28,7 +28,7 @@ namespace FlotsamMod
             if (!(clip is UnityEngine.Object asset) || !asset) return;
             var type = marker.GetType().Assembly.GetType("FMODEvent",true);
             sound = Activator.CreateInstance(type, clip);
-            if (!(bool)type.GetMethod("Start").Invoke(sound,new object[]{source.gameObject}))
+            if (!(bool)type.GetMethod("Start").Invoke(sound,new object[]{null}))
                 sound = null;
             else
             {
@@ -89,7 +89,7 @@ namespace FlotsamMod
                     // Positive rotation about forward is clockwise looking from astern.
                     // No animation on a blocked move, turn in place or stationary town.
                     if (rotor && hull)
-                        rotor.Rotate(hull.forward, (reverse ? -1 : 1) * 720f * dt * speed, Space.World);
+                        phase = (phase + (reverse ? -1 : 1) * 720f * dt * speed) % 360f;
                 }
                 catch (Exception e) { visualFailed = true; Failure("propeller",e); }
             lastReverse = reverse;
@@ -104,6 +104,21 @@ namespace FlotsamMod
                     ", wake " + (foam ? "native material" : "unavailable") + ", visual controls " + restore.Count +
                     (rotor ? "" : ", engine children " + visualNames));
             }
+        }
+
+        // An animator can write the bind pose between Update and LateUpdate.
+        // Reapply absolute phase after animation instead of losing each step.
+        private static Quaternion rest;
+        private static float phase;
+        internal static void ApplySpin()
+        {
+            if (!running || visualFailed || !rotor || !hull) return;
+            try
+            {
+                rotor.localRotation = rest;
+                rotor.Rotate(hull.forward, phase, Space.World);
+            }
+            catch (Exception e) { visualFailed = true; Failure("shaft",e); }
         }
 
         private static void Failure(string part, Exception e) =>
@@ -130,6 +145,8 @@ namespace FlotsamMod
                 if (!Shaft(node.name) && !(filter && filter.sharedMesh && Shaft(filter.sharedMesh.name))) continue;
                 if (node.GetComponentInChildren<Renderer>() == null) continue;
                 rotor = node;
+                rest = rotor.localRotation;
+                phase = 0;
             }
             visualNames = names.ToString();
             if (rotor) return;
@@ -176,7 +193,7 @@ namespace FlotsamMod
                 var main = foam.main;
                 main.playOnAwake = false;
                 main.simulationSpace = ParticleSystemSimulationSpace.World;
-                main.maxParticles = 160;
+                main.maxParticles = 384;
                 main.startLifetime = 1.65f;
                 main.startSize = new ParticleSystem.MinMaxCurve(.38f,.85f);
                 main.startSpeed = 0;
@@ -191,6 +208,11 @@ namespace FlotsamMod
                 var color = foam.colorOverLifetime;
                 color.enabled = true;
                 color.color = gradient;
+                // A material can ignore particle alpha. Also shrink each ripple.
+                var size = foam.sizeOverLifetime;
+                size.enabled = true;
+                size.size = new ParticleSystem.MinMaxCurve(1f,
+                    new AnimationCurve(new Keyframe(0,.6f),new Keyframe(.3f,1f),new Keyframe(1,0)));
                 foam.Play(false);
                 return;
             }
@@ -201,26 +223,68 @@ namespace FlotsamMod
             if (!hull) return;
             if (!foam && DateTime.UtcNow >= nextSearch) FindWake(game);
             if (!foam) return;
-            Vector3 along = hull.forward * (reverse ? 1 : -1);
-            var origin = rotor ? rotor.position : hull.position + along * 1.5f;
-            if (reverse && rotor) origin = hull.position + along * 1.5f;
-            origin.y = (surface?.Invoke(origin.x,origin.z) ?? 0) + .08f;
-            foam.transform.position = origin;
-            // Town stays at the origin while the sea moves around it. Spread
-            // foam aft with explicit velocity, even on a stationary Transform.
-            residue = Math.Min(4, residue + distance * 1.8f);
+            residue = Math.Min(2, residue + distance * 1.8f);
             while (residue >= 1)
             {
                 residue -= 1;
-                for (int side = -1; side <= 1; side += 2)
+                // Sample both axes of the assembled raft. Outermost crossings
+                // skip shared deck seams. Stagger cuts so thin docks get turns.
+                var shapes = TownSteering.hulls;
+                if (shapes.Count == 0) { Ripple(hull.position,hull.right,reverse,speed); continue; }
+                offset = (offset + .382f) % 1f;
+                for (int axis=0; axis<2; axis++)
                 {
-                    var lateral = hull.right * side;
-                    foam.Emit(new ParticleSystem.EmitParams {
-                        position = origin + lateral * .35f,
-                        velocity = (along * 3f + lateral * 1.2f) * (.35f + speed)
-                    }, 1);
+                    bool swap = axis == 1;
+                    float min = float.MaxValue, max = float.MinValue;
+                    foreach (var poly in shapes)
+                    foreach (var v in poly)
+                    {
+                        float u = swap ? v.y : v.x;
+                        min = Math.Min(min,u);
+                        max = Math.Max(max,u);
+                    }
+                    for (int i=0;i<5;i++)
+                    {
+                        float cut = min + (max-min)*(i+offset)/5;
+                        if (!Span(swap,cut,out float low,out float high)) continue;
+                        for (int sign=-1;sign<=1;sign+=2)
+                        {
+                            float edge = sign<0 ? low : high;
+                            var normal = swap ? new Vector3(sign,0,0) : new Vector3(0,0,sign);
+                            Ripple(swap ? new Vector3(edge,0,cut) : new Vector3(cut,0,edge),normal,reverse,speed);
+                        }
+                    }
                 }
             }
+        }
+
+        private static float offset;
+        private static bool Span(bool swap,float cut,out float low,out float high)
+        {
+            low = float.MaxValue;
+            high = float.MinValue;
+            foreach (var poly in TownSteering.hulls)
+            for (int i=0,j=poly.Length-1;i<poly.Length;j=i++)
+            {
+                var a=poly[j]; var b=poly[i];
+                float u=swap?a.y:a.x, v=swap?b.y:b.x;
+                if ((u>cut)==(v>cut)) continue;
+                float t=(cut-u)/(v-u);
+                float cross=swap?a.x+t*(b.x-a.x):a.y+t*(b.y-a.y);
+                low=Math.Min(low,cross);
+                high=Math.Max(high,cross);
+            }
+            return high>low;
+        }
+
+        private static void Ripple(Vector3 point,Vector3 outward,bool reverse,float speed)
+        {
+            point += outward * .18f;
+            point.y = (surface?.Invoke(point.x,point.z) ?? 0) + .08f;
+            foam.Emit(new ParticleSystem.EmitParams {
+                position = point,
+                velocity = (Vector3.forward * (reverse ? 2f : -2f) + outward * 1.35f) * (.35f + speed)
+            },1);
         }
 
         internal static void Clear()

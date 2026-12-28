@@ -1,8 +1,8 @@
 # Flotsam Mod
 
-**0.0.1.13 · Windows preview** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.1.14 · Windows preview** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.13/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.14/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
 **Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
 
@@ -32,7 +32,7 @@ Keep the menu open. A bundled Windows helper waits for Flotsam to exit, replaces
 
 Manual installation skips the archive step. Keep your outgoing DLL outside Mods before replacing it. On each launch, the mod creates missing Updates, Backups and Updater folders and checks FlotsamMod.Installer.exe against its embedded copy. Look for [Update] in Latest.log. An active installer delays the check until its lock clears. Startup repair does not download or install a new mod version.
 
-Both previous .12 builds can update through the menu. Check Latest.log for `Mod 0.0.1.13`.
+Previous .12 and .13 builds can update through the menu. Check Latest.log for `Mod 0.0.1.14`.
 
 **Recovery** — Updates started from 0.0.1.11 reuse `UserData/FlotsamMod/Updates/Updater`. The helper is rewritten only when missing or different from the embedded copy. The next download replaces the staged file. Before swapping the live mod, the installer verifies a copy of the outgoing DLL in `UserData/FlotsamMod/Updates/Backups/FlotsamMod-X.Y.Z.A.dll`. Identical backups are reused. Different files with the same version receive numbered suffixes. An archive failure stops the swap.
 
@@ -52,7 +52,7 @@ StartingCharacters = 3
 FoodPerExtraDrifter = 2
 FreshWaterPerExtraDrifter = 2
 TownViewArrowKeys = true
-CoastSeconds = 1.5
+CoastSeconds = 2.3
 TownMiniMap = true
 ShowFPS = true
 AdvancedFPS = true
@@ -101,12 +101,18 @@ With town steering enabled, press **F9**, enter seconds (0.1–10, including 1.5
 
 The timer uses real seconds at normal frame rates. Speed falls to one quarter at the halfway point, so the last part may be hard to see. A longer glide covers more distance and uses more energy. Braking with the opposite arrow, hitting a safety limit, pausing or changing views can end the glide early. Long frame stalls can extend the countdown. Map View keeps its own controls.
 
+### Supplies during play
+
+Press **F7** in normal Town View to add 10 starter food items and 10 fresh water to the Townheart. One press gives one batch. Arrow steering may be disabled. Close other panels first. This uses the scenario’s food and drinking water definitions independently of starting crew size. Check Latest.log for “F7 food” and “F7 fresh water” if a counter is hard to read. If the scenario has no matching supply the mod logs a warning and skips it.
+
+Full holds can temporarily exceed their limits. Capacity stays unchanged. These are real inventory items that can be consumed, hauled and saved. Test on a copy of your save. Repeated presses create more items.
+
 ### Checking town travel
 
 1. Start in open water with a charged battery. Hold ↑, steer through a curve, release, then reverse. Compare the time to get moving and coast to a stop with Map View. Repeat at normal, double and triple speed.
 2. Compare battery use over the same stretch of water with the same town weight. Check whether drifters are charging the battery. Watch for flicker, abrupt jumps or energy use after stopping.
 3. Open the map while coasting. Check position, heading, revealed water and charge. Close it and check again. Test beside an island with a long walkway.
-4. Listen for the existing movement sound. Watch the stern for wake, propeller or hull animation. These visuals require compatible components on the installed town model. Confirm they stop after travel.
+4. Listen for the existing movement sound. Watch for ripples along the bow, sides and attached walkways. Check the propeller from behind. These visuals require compatible components on the installed town model. Confirm they stop after travel.
 5. Cross a biome line, hover a fish site, collect the last item and check the marker. Compare the location with the main map.
 
 Include `Town physics:`, `Town steering:` and `Town effects:` lines from `MelonLoader/Latest.log` with your results. Check movement audio, propeller and wake separately. A named shaft should turn clockwise looking forward from behind the boat, then reverse when backing up. An animator may have no reverse control. If the propeller is unconfirmed, include the engine child names from the log. Foam uses a loaded boat wake material and fades over about 1.65 seconds. This is a surface effect and does not change wave physics. A movement error disables steering for the session.

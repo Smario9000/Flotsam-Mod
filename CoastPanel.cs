@@ -9,7 +9,7 @@ namespace FlotsamMod
     internal static class CoastPanel
     {
         internal static string FilePath;
-        internal static float Seconds = 1.5f;
+        internal static float Seconds = 2.3f;
         internal static bool Open;
         internal static float Remaining;
         private static string edit, message;

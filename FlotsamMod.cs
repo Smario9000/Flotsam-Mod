@@ -16,6 +16,8 @@ namespace FlotsamMod
 {
     public sealed class Main : MelonMod
     {
+        public override void OnLateUpdate() => TownEffects.ApplySpin();
+
         public override void OnUpdate()
         {
             StartingSupplies.CheckStorage();
@@ -48,6 +50,8 @@ namespace FlotsamMod
                 StartingSupplies.Log = message => ConsoleInfo.Info("MainMod",message);
                 StartingSupplies.Warning = message => LoggerInstance.Warning(message);
                 StartingSupplies.Install(game);
+                try { TownSteering.InstallSupplies(game); }
+                catch (Exception e) { LoggerInstance.Warning("F7 unavailable. " + e.Message); }
                 StartingCrew.Install(game);
                 ConsoleInfo.Config("TownViewArrowKeys",Settings.TownViewArrowKeys);
                 ConsoleInfo.Config("CoastSeconds",CoastPanel.Seconds);
@@ -96,7 +100,7 @@ namespace FlotsamMod
         {
             Directory.CreateDirectory(data);
             string file = Path.Combine(data, "FlotsamMod.cfg");
-            CoastPanel.FilePath = file; CoastPanel.Seconds = 1.5f; bool hasCoast = false;
+            CoastPanel.FilePath = file; CoastPanel.Seconds = 2.3f; bool hasCoast = false;
             if (!File.Exists(file))
                 File.WriteAllText(file, "# Restart after editing.\nFemaleOnly = true\n" + CrewDefault + FoodDefault + WaterDefault + KeysDefault + MapDefault);
 
@@ -114,7 +118,7 @@ namespace FlotsamMod
                 var pair = raw.Split('#')[0].Split(new[] { '=' }, 2);
                 if (pair.Length != 2) continue;
                 string key = pair[0].Trim(), value = pair[1].Trim();
-                if (key.Equals("CoastSeconds", StringComparison.OrdinalIgnoreCase)) { hasCoast = true; if (CoastPanel.Parse(value,out float seconds)) CoastPanel.Seconds = seconds; else MelonLogger.Warning("Invalid CoastSeconds. Using 1.5 seconds."); }
+                if (key.Equals("CoastSeconds", StringComparison.OrdinalIgnoreCase)) { hasCoast = true; if (CoastPanel.Parse(value,out float seconds)) CoastPanel.Seconds = seconds; else MelonLogger.Warning("Invalid CoastSeconds. Using 2.3 seconds."); }
                 if (key.Equals("ShowFPS",StringComparison.OrdinalIgnoreCase)) { hasShow = true; Meter.Show = !bool.TryParse(value,out bool on) || on; }
                 if (key.Equals("AdvancedFPS",StringComparison.OrdinalIgnoreCase)) { hasAdvanced = true; Meter.Advanced = !bool.TryParse(value,out bool on) || on; }
                 if (key.Equals("FemaleOnly", StringComparison.OrdinalIgnoreCase)
@@ -163,7 +167,7 @@ namespace FlotsamMod
                         updated += nl + ((hasKeys ? "" : KeysDefault) + (hasMap ? "" : MapDefault)).Replace("\n",nl);
                     if (!hasShow) updated += nl + "# F8 toggles the FPS counter for this session." + nl + "ShowFPS = true" + nl;
                     if (!hasAdvanced) updated += nl + "AdvancedFPS = true" + nl;
-                    if (!hasCoast) updated += nl + "# F9 adjusts town coasting in seconds (0.1 to 10)." + nl + "CoastSeconds = 1.5" + nl;
+                    if (!hasCoast) updated += nl + "# F9 adjusts town coasting in seconds (0.1 to 10)." + nl + "CoastSeconds = 2.3" + nl;
                     string temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
                     try
                     {
@@ -416,7 +420,15 @@ namespace FlotsamMod
             return false;
         }
 
-        private static void Give(Assembly game, int bonus, bool water)
+        // Reuse the game's own starter assets, routing and overflow tracking.
+        // Grant clears the previous world's tracking, so never call it mid-game.
+        internal static void Refill(Assembly game)
+        {
+            Give(game, 10, false, "F7");
+            Give(game, 10, true, "F7");
+        }
+
+        private static void Give(Assembly game, int bonus, bool water, string reason = "Starting")
         {
             int added = 0;
             string label = water ? "fresh water" : "food";
@@ -469,9 +481,9 @@ namespace FlotsamMod
                 for (; added < bonus; added++)
                     restore.Invoke(inv, new[] { added == 0 ? first : Activator.CreateInstance(item, supply), sub });
                 if (Excess(sub) > 0) Track(sub, kind);
-                ConsoleInfo.Info(kind.Equals(liquidType) ? "TownheartLiquids" : "TownheartStorage",$"Starting {label} added = {added}. Townheart {kind} = {count.GetValue(sub)}/{capacity.GetValue(sub)}");
+                ConsoleInfo.Info(kind.Equals(liquidType) ? "TownheartLiquids" : "TownheartStorage",$"{reason} {label} added = {added}. Townheart {kind} = {count.GetValue(sub)}/{capacity.GetValue(sub)}");
             }
-            catch (Exception e) { Warning?.Invoke($"Starting {label} stopped after {added}. " + e.GetBaseException().Message); }
+            catch (Exception e) { Warning?.Invoke($"{reason} {label} stopped after {added}. " + e.GetBaseException().Message); }
         }
 
         // TownheartStorage.Finish registers a separate StorageResourceProvider

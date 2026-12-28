@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.1.14 — Town supplies and raft wake
+
+1. F7 gives ten food and ten fresh water per press during normal town play. The existing starter routine clears old overflow tracking when a new town begins. The hotkey calls only its individual item grants so it preserves both existing holds. Inventory.RestoreItem allows overflow without upgrading buildings. The hotkey is independent of arrow steering.
+2. The underwater clip shows scenery changing during travel. In Epic 1.0.1f10, TerrainManager.OnTownheartMoved updates its coordinates and calls InitializeTileAtPosition across the grid. Pooling and selecting a replacement for every tile can swap models each steering step. Keep matching tiles and recheck regions about five times per second during continuous movement. Native map travel and camera shifts keep their usual behavior. This addresses repeated swaps. A remaining first-frame pop on returning from the map or an unrelated shader issue still needs a live check.
+3. A salvage marker needs to follow its job location without rocking just because the town moved. Preserve wave height and vertical velocity. During steering, suppress lateral and rotational velocity outside the construction polygons. Give a small angular impulse on entry to the footprint, including walkways. This is a center-point approximation of contact. The native job and salvage logic still run.
+4. The .13 wake only followed the engine. Sample outer edges of the assembled raft along both axes instead. Stagger the samples across moving frames and emit from up to 20 points per slice. Limit the emitter to 384 particles. Shrink and fade over 1.65 seconds because some materials may ignore alpha. This is visual foam using the game’s loaded material.
+5. The .13 log identified TownHeart_Propellor_Big and a started sound, but the player could not confirm rotation or hear movement. Apply accumulated spin after animation and try the existing movement event without a positional source. Both changes need in-game testing.
+6. The player preferred 2.25–2.35 seconds. Default to 2.3 for new settings and preserve saved F9 values. Leave speed, thrust and battery calculations unchanged for a controlled comparison.
+7. Offline simulations cover refill past capacity, region swaps, hull sampling and walkway contact. They cannot verify rendering, sound or actual Unity physics.
+
 ## 0.0.1.13 — Town coasting and boat effects
 
 1. The .12 checklist confirmed startup repair, console filtering, seaweed, wood and plastic. The player found the stop abrupt. Previous damping left roughly 2% of the initial speed after one second at normal speed in the recorded setup. Give town travel a separate 1.5-second default glide. F9 accepts decimal seconds from 0.1 through 10, saves the setting and shows remaining time. Integrate the speed curve over each frame to keep travel consistent. Charge for distance, including the glide. Preserve the original thrust and turn response.

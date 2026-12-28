@@ -23,6 +23,30 @@ namespace FlotsamMod
         }
         private static bool failed;
 
+        // Install independently so disabling arrow steering leaves F7 available.
+        internal static void InstallSupplies(Assembly game)
+        {
+            var hooks = new HarmonyLib.Harmony("Smario9000.FlotsamMod.Supplies");
+            hooks.Patch(AccessTools.DeclaredMethod(game.GetType("WorldMapManager",true),"Update"),
+                postfix: new HarmonyMethod(typeof(TownSteering),nameof(SuppliesKey)));
+        }
+
+        private static void SuppliesKey(object __instance)
+        {
+            if (!Input.GetKeyDown(KeyCode.F7) || !Application.isFocused || CoastPanel.Typing) return;
+            try
+            {
+                var game = __instance.GetType().Assembly;
+                var map = Field(__instance,"WorldMap");
+                if (!(map is Behaviour view) || !view || view.isActiveAndEnabled ||
+                    (bool)Field(map,"_isChangingState") || Field(map,"_playerCommunity") == null ||
+                    (bool)Get(game.GetType("LoadingScreen"),"IsLoading") ||
+                    Get(game.GetType("UIManager"),"State").ToString() != "Normal") return;
+                StartingSupplies.Refill(game);
+            }
+            catch (Exception e) { MelonLoader.MelonLogger.Warning("F7 supplies unavailable. " + e.GetBaseException().Message); }
+        }
+
         internal static void Install(Assembly game, Action<string> warning)
         {
             warn = warning;
@@ -40,6 +64,21 @@ namespace FlotsamMod
             // FixedUpdate is asleep while we're looking at the actual town.
             var hooks = new HarmonyLib.Harmony("Smario9000.FlotsamMod.Steering");
             InstallWaterHooks(game, hooks);
+            var terrain = game.GetType("TerrainManager");
+            if (terrain != null)
+                try
+                {
+                    spawnPoint = AccessTools.Method(terrain,"GetTileSpawnPosition");
+                    regionAt = AccessTools.Method(terrain,"GetRegionFromTileSpawnPositon");
+                    var cell = AccessTools.Field(terrain,"_tiles").FieldType.GetElementType();
+                    tileObject = AccessTools.Field(cell,"Tile");
+                    tileRegion = AccessTools.Field(cell,"RegionType");
+                    if (spawnPoint == null || regionAt == null || tileObject == null || tileRegion == null)
+                        throw new MissingMemberException("Terrain grid changed");
+                    hooks.Patch(AccessTools.DeclaredMethod(terrain,"InitializeTileAtPosition"),
+                        prefix: new HarmonyMethod(typeof(TownSteering),nameof(RefreshTile)));
+                }
+                catch (Exception e) { warn("Terrain stabilization unavailable. " + e.Message); }
             try
             {
                 hooks.Patch(AccessTools.DeclaredMethod(game.GetType("Marker",true),"OnTownheartMoved"),
@@ -59,6 +98,33 @@ namespace FlotsamMod
             hooks.Patch(
                 AccessTools.DeclaredMethod(game.GetType("WorldMapManager", true), "Update"),
                 postfix: new HarmonyMethod(typeof(TownSteering), nameof(AfterUpdate)));
+        }
+
+        private static MethodInfo spawnPoint, regionAt;
+        private static FieldInfo tileObject, tileRegion;
+        private static bool sampleRegions, terrainFailed;
+        private static DateTime nextRegions;
+
+        // Epic TerrainManager.OnTownheartMoved already updates its coordinate frame.
+        // Its inner loop pools and reselects even unchanged seabed prefabs. Keep
+        // that frame current, but sample biome changes at most five times a second.
+        private static bool RefreshTile(object __instance, int __0, int __1, Array ____tiles)
+        {
+            if (!movingTown || terrainFailed) return true;
+            if (!sampleRegions) return false;
+            try
+            {
+                object cell = ____tiles.GetValue(__0,__1);
+                if (!(tileObject.GetValue(cell) is GameObject obj) || !obj) return true;
+                var point = spawnPoint.Invoke(__instance,new object[]{__0,__1});
+                return !Equals(tileRegion.GetValue(cell),regionAt.Invoke(__instance,new[]{point}));
+            }
+            catch (Exception e)
+            {
+                terrainFailed = true;
+                warn("Using native terrain updates. " + e.Message);
+                return true;
+            }
         }
 
         // Marker.OnTownheartMoved moves a Transform and refreshes its salvage list.
@@ -97,8 +163,39 @@ namespace FlotsamMod
                 p.y = __state.point.y;
                 __state.body.position = p;
                 __state.body.rotation = delta * __state.rotation;
+                // Physics remains in charge over the entire raft footprint,
+                // including docks. Away from it, remove lateral drift and tilt
+                // impulses while leaving vertical wave motion alone.
+                if (!OverHull(p.x,p.z)) Steady(__state.body);
+                else if (!OverHull(__state.point.x,__state.point.z)) Rock(__state.body);
             }
             catch (Exception e) { skipBuoys = true; warn("Marker sync unavailable. " + e.Message); }
+        }
+
+        private static readonly PropertyInfo linear = typeof(Rigidbody).GetProperty("linearVelocity")
+            ?? typeof(Rigidbody).GetProperty("velocity");
+
+        private static void Rock(Rigidbody body)
+        {
+            if (!body.isKinematic)
+                body.AddTorque(new Vector3(.45f,0,0),ForceMode.VelocityChange);
+        }
+
+        private static void Steady(Rigidbody body)
+        {
+            if (body.isKinematic) return;
+            // Unity 6 renamed velocity to linearVelocity.
+            var velocity = (Vector3)linear.GetValue(body);
+            velocity.x = velocity.z = 0;
+            linear.SetValue(body,velocity);
+            body.angularVelocity = Vector3.zero;
+        }
+
+        internal static bool OverHull(float x, float z)
+        {
+            var point = new Vector2(x,z);
+            foreach (var shape in hulls) if (Inside(shape,point)) return true;
+            return false;
         }
 
         [ThreadStatic] private static bool movingTown;
@@ -285,7 +382,7 @@ namespace FlotsamMod
         private static Vector2 Local(float x,float z,Vector3 forward) =>
             new Vector2(x*forward.z-z*forward.x,x*forward.x+z*forward.z);
 
-        private static readonly System.Collections.Generic.List<Vector2[]> hulls =
+        internal static readonly System.Collections.Generic.List<Vector2[]> hulls =
             new System.Collections.Generic.List<Vector2[]>();
         private static bool Blocked(object world, object heart, Vector2 start, Vector2 target,
             Vector3 before, Vector3 after)
@@ -430,6 +527,8 @@ namespace FlotsamMod
             bool previous = movingTown;
             try
             {
+                sampleRegions = DateTime.UtcNow >= nextRegions || !helm.Moving;
+                if (sampleRegions) nextRegions = DateTime.UtcNow.AddMilliseconds(200);
                 movingTown = true;
                 accepted = (bool)Call(world, "RepositionTownheart", end, rotation, distance);
             }
