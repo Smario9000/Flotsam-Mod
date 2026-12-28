@@ -41,6 +41,8 @@ namespace FlotsamMod
             new HarmonyLib.Harmony("Smario9000.FlotsamMod.Map").Patch(
                 AccessTools.DeclaredMethod(game.GetType("DrifterOverview", true), "Awake"),
                 postfix: new HarmonyMethod(typeof(MiniMap), nameof(OverviewReady)));
+            try { IslandJournal.Install(game,logger); }
+            catch (Exception e) { warn("Island journal unavailable. "+e.GetBaseException()); }
             ready = true;
         }
 
@@ -117,6 +119,13 @@ namespace FlotsamMod
                 var controller = Field(manager,"WorldMapManager") as Behaviour;
                 if (!hud || !controller || !controller.isActiveAndEnabled) { visible=false; return; }
                 var map = Field(controller,"WorldMap");
+                if (map is Behaviour full && full.isActiveAndEnabled)
+                {
+                    visible=false;
+                    var tip=IslandJournal.MapTip();
+                    if (tip!=null) Tooltip(tip,Event.current.mousePosition,1f,Screen.width);
+                    return;
+                }
                 if (!CanShow(map,hud)) { visible=false; return; }
                 var canvas = (Canvas)Get(hud,"Canvas");
                 if (!canvas || !canvas.isActiveAndEnabled) { visible=false; return; }
@@ -223,7 +232,7 @@ namespace FlotsamMod
                     float dx=p.x-lastCenter.x, dz=p.z-lastCenter.z;
                     if (dx*dx+dz*dz>550*550 || chart.Fog(p.x,p.z)>=.98f) continue;
                     var pin = land ? null : chart.Data.Read(item,0,0);
-                    if (land || pin!=null) markers.Add(new Chart.Marker { X=p.x,Z=p.z,Pin=pin });
+                    if (land || pin!=null) markers.Add(new Chart.Marker { X=p.x,Z=p.z,Pin=pin,Island=land ? IslandJournal.Lookup(item) : null });
                 }
                 catch (Exception e)
                 {
@@ -253,20 +262,14 @@ namespace FlotsamMod
                 if (Math.Abs(pin.X-Chart.CX)>10 || pin.Y-Chart.CY < -15 || pin.Y-Chart.CY > 11)
                     Text(area,s,pin.X,pin.Y,pin.Code,13,pin.Polluted);
             }
-            if (details != null)
+            foreach (var marker in markers)
             {
-                label.fontSize = Mathf.Max(11,Mathf.RoundToInt(15*s));
-                label.normal.textColor = Color.white;
-                var content = new GUIContent(details);
-                var size = label.CalcSize(content);
-                float w = Mathf.Min(area.x-10,size.x+24), h = size.y+16;
-                var box = new Rect(area.x-w-6,Mathf.Clamp(mouse.y-h/2,0,Screen.height-h),w,h);
-                var old = GUI.color;
-                GUI.color = new Color(.07f,.13f,.23f,.97f);
-                GUI.DrawTexture(box,Texture2D.whiteTexture);
-                GUI.color = old;
-                GUI.Label(box,content,label);
+                if (!marker.Drawn || marker.Island==null) continue;
+                float dx=marker.ScreenX-mx,dy=marker.ScreenY-my;
+                if (dx*dx+dy*dy<=17*17)
+                    details=details==null ? marker.Island.Text : details+"\n\n"+marker.Island.Text;
             }
+            if (details!=null) Tooltip(details,mouse,s,area.x);
             float x=chart.NorthX, y=chart.NorthY;
             for (int i=0;i<4;i++)
             {
@@ -276,6 +279,27 @@ namespace FlotsamMod
             Text(area,s,71,273,"Landmark",14,false);
             Text(area,s,160,273,chart.Heading,17,false);
             Text(area,s,273,273,"Hover",14,false);
+        }
+
+        private static GUIStyle tipStyle;
+        private static void Tooltip(string details,Vector2 mouse,float scale,float right)
+        {
+            if (tipStyle==null) tipStyle=new GUIStyle(GUI.skin.label)
+                { alignment=TextAnchor.MiddleCenter, fontStyle=FontStyle.Bold, padding=new RectOffset(),richText=false };
+            tipStyle.fontSize=Mathf.Max(11,Mathf.RoundToInt(15*scale));
+            tipStyle.normal.textColor=Color.white;
+            var content=new GUIContent(details);
+            var size=tipStyle.CalcSize(content);
+            float w=Mathf.Min(right-10,size.x+24),h=Mathf.Min(Screen.height,size.y+16);
+            float x=right-w-6;
+            if (right==Screen.width)
+                x=mouse.x+w+20<right ? mouse.x+16 : Mathf.Max(0,mouse.x-w-16);
+            var box=new Rect(x,Mathf.Clamp(mouse.y-h/2,0,Screen.height-h),w,h);
+            var old=GUI.color;
+            GUI.color=new Color(.07f,.13f,.23f,.97f);
+            GUI.DrawTexture(box,Texture2D.whiteTexture);
+            GUI.color=old;
+            GUI.Label(box,content,tipStyle);
         }
 
         private static void Text(Rect area,float scale,float x,float y,string text,int size,bool north)

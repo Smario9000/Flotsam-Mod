@@ -1,8 +1,8 @@
 # Flotsam Mod
 
-**0.0.1.14 · Windows preview** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.1.15 · Windows preview** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.14/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.15/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
 **Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
 
@@ -32,7 +32,7 @@ Keep the menu open. A bundled Windows helper waits for Flotsam to exit, replaces
 
 Manual installation skips the archive step. Keep your outgoing DLL outside Mods before replacing it. On each launch, the mod creates missing Updates, Backups and Updater folders and checks FlotsamMod.Installer.exe against its embedded copy. Look for [Update] in Latest.log. An active installer delays the check until its lock clears. Startup repair does not download or install a new mod version.
 
-Previous .12 and .13 builds can update through the menu. Check Latest.log for `Mod 0.0.1.14`.
+Previous .12 through .14 builds can update through the menu. Check Latest.log for `Mod 0.0.1.15`.
 
 **Recovery** — Updates started from 0.0.1.11 reuse `UserData/FlotsamMod/Updates/Updater`. The helper is rewritten only when missing or different from the embedded copy. The next download replaces the staged file. Before swapping the live mod, the installer verifies a copy of the outgoing DLL in `UserData/FlotsamMod/Updates/Backups/FlotsamMod-X.Y.Z.A.dll`. Identical backups are reused. Different files with the same version receive numbered suffixes. An archive failure stops the swap.
 
@@ -86,6 +86,22 @@ Hover a resource circle to see the item names and remaining quantities. The lett
 Counts include reserved items still at the site. Empty sites disappear and can reappear when stocked. Overlapping markers share a hover readout. A site directly under the bow can still be inspected by hovering there.
 
 Opening a right-side indicator list hides the entire chart. Close the list to bring it back. The minimap also yields to open panels, overlapping indicator buttons and standard tooltips, map transitions and other gameplay modes. It takes no mouse input. Set `TownMiniMap = false` and restart to disable it independently of steering.
+
+### Island journal
+
+With the minimap enabled, select an island in Town View inside the boat circle. The landmark panel must open with an available action or a completed site. You can close it without sending anyone. Simply passing, hovering, or selecting from too far away will not record a visit. A previously unrecorded island must be selected again after entering range. Earlier versions did not record visits.
+
+| Badge beside the island | Meaning |
+| --- | --- |
+| None | No recorded visit. No inventory or tool details are shown. |
+| Blue dot | Inspected with no recorded salvage. |
+| Yellow dash | Some salvage is gone and at least one task remains. |
+| Orange exclamation | A locked category requires items. This takes priority over yellow. Hover for the item names, required quantities and partial progress. |
+| Green check | Flotsam reports every island action complete. An empty pile alone is insufficient. |
+
+Hover over the island on the minimap or in Map View. The list includes reserved goods still on the island. Tool amounts are the unlock costs, regardless of how many you already carry. Scouting restrictions still apply. The journal uses the last known list after an island unloads. It cannot identify requirements the game does not expose as item costs.
+
+Notes are saved separately in `UserData/FlotsamMod/Islands`. Back up this folder with your saves to keep the visit history. Each community and slot has a separate file, checked against the save timestamp. A missing or mismatched file leaves the badges blank until you revisit. The mod never adds journal data to Flotsam save files.
 
 ### Steering in town view
 

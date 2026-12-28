@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
-    <Version>0.0.1.14</Version>
+    <Version>0.0.1.15</Version>
     <InformationalVersion>$(Version)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AssemblyVersion>$(Version)</AssemblyVersion>
@@ -22,6 +22,7 @@
     <Compile Include="ChartData.cs" />
     <Compile Include="CrewBrowser.cs" />
     <Compile Include="MiniMap.cs" />
+    <Compile Include="IslandJournal.cs" />
     <Compile Include="Chart.cs" />
     <Reference Include="UnityEngine.AnimationModule">
       <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.AnimationModule.dll</HintPath>

@@ -127,21 +127,58 @@ namespace FlotsamMod
         {
             internal float X,Z;
             internal ChartData.Pin Pin;
+            internal IslandJournal.Note Island;
+            internal int ScreenX,ScreenY;
+            internal bool Drawn;
         }
 
         internal void Redraw(Marker marker)
         {
+            marker.Drawn=false;
             float dx = marker.X-x, dz = marker.Z-z;
             if (dx*dx+dz*dz > 500*500 || Fog(marker.X,marker.Z) >= .98f) return;
             int col = CX+(int)Math.Round((dx*fz-dz*fx)/Units);
             int row = CY-(int)Math.Round((dx*fx+dz*fz)/Units);
             var pin = marker.Pin;
-            if (pin == null) { Symbol(col,row,true); return; }
+            if (pin == null)
+            {
+                Symbol(col,row,true);
+                marker.ScreenX=col; marker.ScreenY=row; marker.Drawn=true;
+                if (marker.Island!=null) Badge(col+8,row-7,marker.Island.State);
+                return;
+            }
             pin.X=col;
             pin.Y=row;
             Data.Pins.Add(pin);
             Disc(col,row,10,pin.Polluted ? Red : Foam);
             Disc(col,row,8,Ink);
+        }
+
+        // Outline and shape distinguish states even on yellow sand or green water.
+        private void Badge(int x,int y,IslandJournal.Status state)
+        {
+            Disc(x,y,7,Ink);
+            switch (state)
+            {
+                case IslandJournal.Status.Viewed:
+                    Disc(x,y,5,Paint(0x52bcff));
+                    Disc(x,y,2,White);
+                    break;
+                case IslandJournal.Status.Partial:
+                    Disc(x,y,5,Paint(0xffe335));
+                    for (int i=-3;i<=3;i++) Disc(x+i,y,1,Ink);
+                    break;
+                case IslandJournal.Status.Tools:
+                    Disc(x,y,5,Paint(0xff8624));
+                    for (int i=-3;i<=0;i++) Disc(x,y+i,1,Ink);
+                    Disc(x,y+3,1,Ink);
+                    break;
+                case IslandJournal.Status.Complete:
+                    Disc(x,y,6,Paint(0x30e481));
+                    for (int i=0;i<=3;i++) Disc(x-4+i,y+i,1,Ink);
+                    for (int i=0;i<=5;i++) Disc(x-1+i,y+3-i,1,Ink);
+                    break;
+            }
         }
 
         private void Symbol(int col,int row,bool land)

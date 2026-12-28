@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.1.15 — Island journal
+
+1. A scouted map symbol alone gives no evidence that the player inspected the island. Listen for a successful LandmarkPanel.Open. Require actual selection, a usable mooring point in boat range and an available action or completed island. Leaving the panel without dispatching anyone now gives a blue dot.
+2. Compare the original category composition with the remaining goods. Use a dedicated InventoryAuditor because the native shortcut resets a shared counter. Include reserved items still at the site. A yellow dash indicates partial salvage. Completed scouting alone does not turn a site yellow.
+3. Query the game's required item and cost for locked categories. Show an orange exclamation ahead of yellow when both apply. Preserve partial progress in the text. Wait for ActionsBehaviour.ReturnIsCompleted before awarding a green check, including non-salvage actions. Keep hidden scouting rewards private.
+4. Attach details to the visible minimap marker and to native WorldMapLandmark hover. Cache the last known list before despawn. Keep the usual island silhouette, fog and compass. No hover handler grants a visit.
+5. Capture the journal at save time and write only after a successful save. PlayerRunPersistentData can leave its ID unset, so distinguish community, slot type and name, then check the saved timestamp. Never change the game's save format. Old saves begin without recorded visits.
+6. The .14 report confirms F7, the propeller direction and saved 2.35-second glide. Keep steering settings unchanged. Remaining bobber jitter, faint wake in both directions, sound audibility and acceleration feedback remain open. This release focuses on the island journal.
+7. Offline tests exercise discovery gates, marker rendering, counts, tool precedence, completion, full-map hover, failed saves, stale timestamps and community isolation. Live Epic 1.0.1f10 testing is pending.
+
 ## 0.0.1.14 — Town supplies and raft wake
 
 1. F7 gives ten food and ten fresh water per press during normal town play. The existing starter routine clears old overflow tracking when a new town begins. The hotkey calls only its individual item grants so it preserves both existing holds. Inventory.RestoreItem allows overflow without upgrading buildings. The hotkey is independent of arrow steering.

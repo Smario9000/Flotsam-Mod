@@ -1,0 +1,271 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Text;
+using HarmonyLib;
+using UnityEngine;
+
+namespace FlotsamMod
+{
+    // Epic 1.0.1f10. Scouted means visible on the chart. It does not mean
+    // the player has opened the island. Only Opened may add a new entry.
+    internal static class IslandJournal
+    {
+        internal enum Status { Viewed, Partial, Tools, Complete }
+        internal sealed class Note
+        {
+            internal Status State;
+            internal string Text;
+        }
+        private static readonly Dictionary<string,Note> notes = new Dictionary<string,Note>();
+        private static object auditor, hovered;
+        private static Type manager;
+        private static Action<string> warn;
+        private static DateTime retry;
+        private static string[] pending;
+        private static object pendingRun;
+        private static object P(object o,string key) => AccessTools.Property(o.GetType(),key).GetValue(o);
+        private static object F(object o,string key) => AccessTools.Field(o.GetType(),key).GetValue(o);
+        private static object Invoke(object o,string name,params object[] args) =>
+            AccessTools.Method(o.GetType(),name).Invoke(o,args);
+        private static void Report(Exception e)
+        {
+            if (DateTime.UtcNow < retry) return;
+            retry = DateTime.UtcNow.AddSeconds(30);
+            warn?.Invoke("Island journal skipped an update. " + e.GetBaseException().Message);
+        }
+
+        internal static void Install(Assembly game,Action<string> warning)
+        {
+            warn=warning;
+            if (game.GetType("LandmarkPanel")==null) return;
+            manager=game.GetType("GameManager",true);
+            // Category.ReturnCountedItems resets InventoryAuditor.Global. Never
+            // clear an audit which the game's UI or job system might be using.
+            auditor=Activator.CreateInstance(game.GetType("InventoryAuditor",true));
+            var h=new HarmonyLib.Harmony("Smario9000.FlotsamMod.Islands");
+            void Hook(string type,string method,string handler,bool before=false,Type[] args=null)
+            {
+                var patch=new HarmonyMethod(typeof(IslandJournal),handler);
+                h.Patch(AccessTools.DeclaredMethod(game.GetType(type,true),method,args),
+                    prefix:before?patch:null,postfix:before?null:patch);
+            }
+            try
+            {
+                Hook("LandmarkPanel","Open",nameof(Opened));
+                Hook("LandmarkSpawner","Despawn",nameof(Leaving),true);
+                Hook("PlayerRun","OnGameStart",nameof(Load));
+                Hook("PlayerRun","OnGameEnd",nameof(End));
+                Hook("PlayerRun","Save",nameof(Queued),false,new[]{game.GetType("PajamaLlama.Persistence.SaveInfo",true)});
+                Hook("PlayerRun","OnSaveTaskCompleted",nameof(Saved));
+                Hook("WorldMapLandmark","OnMouseEnter",nameof(Enter));
+                Hook("WorldMapLandmark","OnMouseExit",nameof(Exit));
+                Hook("WorldMapLandmark","OnDisable",nameof(Exit));
+            }
+            catch { h.UnpatchSelf(); throw; }
+        }
+
+        private static IEnumerable Spawners()
+        {
+            var world=P(AccessTools.Field(manager,"WorldManager").GetValue(null),"World");
+            foreach (var tile in (IEnumerable)P(world,"Tiles"))
+                foreach (var spawner in (IEnumerable)P(tile,"Landmarks"))
+                    if (spawner!=null) yield return spawner;
+        }
+
+        private static string Key(object spawner)
+        {
+            var p=(Vector3)P(spawner,"WorldPosition");
+            return p.x.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+","+
+                p.z.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private static void Opened(bool __result,object ____actionsBehaviour)
+        {
+            if (!__result) return;
+            try
+            {
+                var island=____actionsBehaviour;
+                // The game checks each mooring point. An island center distance
+                // test gives different answers on long shorelines.
+                if (!(bool)Invoke(island,"IsSelected") || !(bool)Invoke(island,"IsInBoatRadius") ||
+                    !(bool)P(P(island,"Landmark"),"IsInteractable")) return;
+                bool usable=(bool)Invoke(island,"ReturnIsCompleted");
+                foreach (var action in (IEnumerable)P(island,"Actions"))
+                    if ((bool)Invoke(action,"ReturnIsInteractable")) usable=true;
+                if (!usable) return;
+                foreach (var spawner in Spawners())
+                    if (ReferenceEquals(P(spawner,"LandmarkBehaviour"),island))
+                    {
+                        notes[Key(spawner)]=Read(island);
+                        return;
+                    }
+            }
+            catch (Exception e) { Report(e); }
+        }
+
+        private static void Add(SortedDictionary<string,int> bag,object item,int count)
+        {
+            if (count<=0) return;
+            string name=(string)P(item,"LocalizedName");
+            bag.TryGetValue(name,out int old);
+            bag[name]=old+count;
+        }
+
+        private static Note Read(object island)
+        {
+            var items=new SortedDictionary<string,int>();
+            var tools=new SortedDictionary<string,int>();
+            bool partial=false, hidden=false;
+            int left=0;
+            foreach (var action in (IEnumerable)P(island,"Actions"))
+            {
+                if ((bool)P(action,"IsCompleted"))
+                {
+                    // Scouting alone does not mean any goods were taken.
+                    if (action.GetType().Name=="LandmarkActionSalvage") partial=true;
+                    continue;
+                }
+                left++;
+                // Same visibility gate as LandmarkPanel.DisplayLandmarkActionUIs.
+                if ((bool)F(action,"RequiresScouting") && !(bool)P(island,"IsScouted"))
+                { hidden=true; continue; }
+                var categories=AccessTools.Property(action.GetType(),"Categories")?.GetValue(action) as IEnumerable;
+                if (categories==null) continue;
+                foreach (var category in categories)
+                {
+                    Invoke(auditor,"Reset");
+                    Invoke(category,"CountItems",auditor);
+                    int remaining=(int)P(auditor,"TotalItemCount");
+                    if (remaining<(int)P(category,"TotalItemCount")) partial=true;
+                    foreach (var row in (IEnumerable)P(auditor,"CountedItems"))
+                        Add(items,F(row,"ItemProperties"),(int)F(row,"ReservedCount")+(int)F(row,"UnreservedCount"));
+                    if (!(bool)P(category,"Unlocked") && (bool)P(category,"RequiresItem"))
+                    {
+                        object[] cost={null,0};
+                        if ((bool)Invoke(category,"TryReturnRequiredItemAndCost",cost))
+                            Add(tools,cost[0],(int)cost[1]);
+                    }
+                }
+            }
+            bool done=left==0 && (bool)Invoke(island,"ReturnIsCompleted");
+            var state=done ? Status.Complete : tools.Count!=0 ? Status.Tools :
+                partial ? Status.Partial : Status.Viewed;
+            var text=new StringBuilder((string)P(island,"Name"));
+            text.Append(done ? "\nAll tasks complete" : partial ? "\nPartially complete" : "\nInspected");
+            if (!done)
+            {
+                text.Append("  ·  ").Append(left).Append(left==1?" task left":" tasks left");
+                if (hidden) text.Append("\nScouting required");
+                foreach (var pair in tools) text.Append("\nNeeds ").Append(pair.Value).Append(" × ").Append(pair.Key);
+                foreach (var pair in items) text.Append("\n").Append(pair.Value).Append(" × ").Append(pair.Key);
+            }
+            return new Note{State=state,Text=text.ToString()};
+        }
+
+        // Keep the last confirmed list when the island is unloaded. Never
+        // interpret missing inventories as an empty island.
+        internal static Note Lookup(object spawner)
+        {
+            if (notes.Count==0) return null;
+            Note note=null;
+            try
+            {
+                string key=Key(spawner);
+                if (!notes.TryGetValue(key,out note)) return null;
+                var island=P(spawner,"LandmarkBehaviour");
+                if (island is UnityEngine.Object live && live && P(island,"Landmark") is Component instance && instance)
+                    notes[key]=note=Read(island);
+            }
+            catch (Exception e) { Report(e); }
+            return note;
+        }
+        private static void Leaving(object __instance) => Lookup(__instance);
+        private static void Enter(object __instance) { hovered=__instance; }
+        private static void Exit(object __instance) { if (ReferenceEquals(hovered,__instance)) hovered=null; }
+        internal static string MapTip()
+        {
+            if (hovered==null || notes.Count==0) return null;
+            try
+            {
+                var spawner=P(hovered,"LandmarkSpawner");
+                if (spawner!=null && P(spawner,"ScoutingState").ToString()=="Scouted" &&
+                    notes.TryGetValue(Key(spawner),out var note)) return note.Text;
+            }
+            catch (Exception e) { Report(e); }
+            return null;
+        }
+
+        // Separate per-run, per-slot snapshots. Keep the save format untouched.
+        private static string FileName(object run,object save)
+        {
+            // PlayerRunPersistentData in this build can leave Id at Guid.Empty.
+            string slot=P(run,"CommunityName")+"\n"+P(save,"Type")+"\n"+P(save,"Name");
+            string id;
+            using (var hash=System.Security.Cryptography.SHA256.Create())
+                id=BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(slot))).Replace("-","");
+            return Path.Combine(Saves.Root,"..","Islands",id+".txt");
+        }
+        private static string Stamp(object save) =>
+            ((DateTime)P(save,"TimeStamp")).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        private static void End()
+        {
+            notes.Clear(); hovered=null; pending=null; pendingRun=null;
+        }
+        private static void Load(object __instance)
+        {
+            End();
+            try
+            {
+                var save=P(__instance,"LoadedSave");
+                if (save==null) return;
+                var path=FileName(__instance,save);
+                if (!File.Exists(path)) return;
+                var rows=File.ReadAllLines(path);
+                if (rows.Length==0 || rows[0]!=Stamp(save)) return;
+                foreach (var line in rows)
+                {
+                    string[] parts=line.Split('|');
+                    if (parts.Length==3 && int.TryParse(parts[1],out int n) && n>=0 && n<=3)
+                        notes[parts[0]]=new Note{State=(Status)n,Text=Encoding.UTF8.GetString(Convert.FromBase64String(parts[2]))};
+                }
+            }
+            catch (Exception e) { Report(e); }
+        }
+        private static void Queued(object __instance,object __0)
+        {
+            try
+            {
+                if (!ReferenceEquals(F(__instance,"_saveToSave"),__0)) return;
+                pending=null;
+                if (notes.Count>0) foreach (var spawner in Spawners()) Lookup(spawner);
+                var rows=new List<string>{""};
+                foreach (var pair in notes)
+                    rows.Add(pair.Key+"|"+(int)pair.Value.State+"|"+Convert.ToBase64String(Encoding.UTF8.GetBytes(pair.Value.Text)));
+                pending=rows.ToArray();
+                pendingRun=__instance;
+            }
+            catch (Exception e) { Report(e); }
+        }
+        private static void Saved(object __instance,object __0)
+        {
+            if (pending==null || !ReferenceEquals(__instance,pendingRun)) return;
+            try
+            {
+                var task=P(__0,"SaveTask");
+                if (!(bool)P(task,"Success")) return;
+                var path=FileName(__instance,P(task,"SaveInfo"));
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                pending[0]=Stamp(P(task,"SaveInfo"));
+                File.WriteAllLines(path+".new",pending);
+                if (File.Exists(path)) File.Replace(path+".new",path,null);
+                else File.Move(path+".new",path);
+            }
+            catch (Exception e) { Report(e); }
+            finally { pending=null; pendingRun=null; }
+        }
+    }
+}
