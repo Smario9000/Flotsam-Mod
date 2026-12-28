@@ -14,7 +14,7 @@ namespace FlotsamModInstaller
             var old = AssemblyName.GetAssemblyName(source);
             if (old.Name != "FlotsamMod") throw new InvalidDataException("Unexpected backup assembly.");
             var dir = Directory.CreateDirectory(Path.Combine(updates, "Backups")).FullName;
-            var stem = Path.Combine(dir, "FlotsamMod-" + old.Version);
+            var stem = Path.Combine(dir, "FlotsamMod-" + ReleaseId.Read(source));
             var bytes = File.ReadAllBytes(source);
             for (int i = 0; ; i++)
             {

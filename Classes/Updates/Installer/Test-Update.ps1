@@ -13,7 +13,7 @@ public class FakeGame {
         var root = AppDomain.CurrentDomain.BaseDirectory;
         if (args.Length == 0) {
             if (Environment.GetEnvironmentVariable("MELONLOADER_LOADED") != null) return;
-            var version = System.Reflection.AssemblyName.GetAssemblyName(Path.Combine(root,"Mods","FlotsamMod.dll")).Version.ToString();
+            var version = System.Diagnostics.FileVersionInfo.GetVersionInfo(Path.Combine(root,"Mods","FlotsamMod.dll")).ProductVersion;
             if (File.ReadAllText(Path.Combine(root,"install","pending")) != version) return;
             File.WriteAllText(Path.Combine(root, "restarted"), "yes");
             File.WriteAllText(Path.Combine(root,"install","loaded"),version);
@@ -26,7 +26,7 @@ public class FakeGame {
     }
 }
 '@ | Set-Content "$root\Game.cs"
-'[assembly:System.Reflection.AssemblyVersion("0.0.0.1")] public class Old {}' | Set-Content "$root\Old.cs"
+'[assembly:System.Reflection.AssemblyVersion("0.0.1.16")] public class Old {}' | Set-Content "$root\Old.cs"
 $target = Join-Path $mods.FullName "FlotsamMod.dll"
 Push-Location $root
 & $compiler /nologo /target:library /out:Mods\FlotsamMod.dll Old.cs
@@ -36,7 +36,7 @@ if ($LASTEXITCODE) { throw "Stand-in game build failed" }
 Pop-Location
 $old = (Get-FileHash $target).Hash
 $hash = (Get-FileHash $build).Hash
-$version = [Reflection.AssemblyName]::GetAssemblyName($build).Version.ToString()
+$version = [Diagnostics.FileVersionInfo]::GetVersionInfo($build).ProductVersion
 $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($build))
 $stream = $assembly.GetManifestResourceStream('FlotsamMod.Installer.exe')
 $buffer = New-Object IO.MemoryStream
@@ -68,9 +68,20 @@ foreach ($mode in 'cancel','install') {
         Remove-Item "$root\quit","$root\running"
     } else {
         Wait-TestFile restarted
-        if ((Get-FileHash $target).Hash -ne $hash -or (Get-FileHash "$root\Backups\FlotsamMod-0.0.0.1.dll").Hash -ne $old) {
+        if ((Get-FileHash $target).Hash -ne $hash -or (Get-FileHash "$root\Backups\FlotsamMod-0.0.1.16.dll").Hash -ne $old) {
             throw "Installed file or backup is incorrect"
         }
     }
     Write-Output "Verified $mode"
+}
+
+# Check the shared ordering logic inside the actual embedded helper.
+$parser = [Reflection.Assembly]::Load($buffer.ToArray()).GetType('FlotsamModInstaller.ReleaseId').GetMethod('Parse', [Reflection.BindingFlags]'NonPublic,Static')
+$last = $null
+foreach ($label in '0.0.1.16','0.0.1.16_hotfix-1','0.0.1.16_hotfix-2','0.0.1.16_hotfix-9','0.0.1.16_hotfix-10','0.0.1.17') {
+    $current = $parser.Invoke($null, @($label))
+    if ($current.ToString() -ne $label -or ($last -and $current.CompareTo($last) -le 0)) {
+        throw "Release ordering failed at $label"
+    }
+    $last = $current
 }

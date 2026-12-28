@@ -1,4 +1,5 @@
 using System;
+using FlotsamModInstaller;
 using System.Collections;
 using System.IO;
 using System.Net;
@@ -21,7 +22,7 @@ namespace FlotsamMod
         private const string Repo = "Smario9000/Flotsam-Mod";
         private const string Api = "https://api.github.com/repos/" + Repo + "/releases?per_page=100";
         private const string Download = "https://github.com/" + Repo + "/releases/download/";
-        private static readonly Version Installed = typeof(Updater).Assembly.GetName().Version;
+        private static readonly ReleaseId Installed = ReleaseId.Parse(Main.ReleaseName);
 
         [DataContract] internal class Release
         {
@@ -36,13 +37,13 @@ namespace FlotsamMod
             [DataMember] public string browser_download_url { get; set; }
             [DataMember] public string digest { get; set; }
             [DataMember] public long size { get; set; }
-            internal Version Version;
+            internal ReleaseId Version;
             internal bool Preview;
         }
 
         // All early builds are marked as previews, so /releases/latest misses them.
-        // Compare the complete Windows version. MelonInfo omits the hotfix number.
-        internal static Asset Select(byte[] json, Version installed)
+        // Compare the product version including any hotfix suffix. MelonInfo omits the hotfix number.
+        internal static Asset Select(byte[] json, ReleaseId installed)
         {
             Asset best = null;
             using (var stream = new MemoryStream(json))
@@ -51,9 +52,9 @@ namespace FlotsamMod
                 foreach (var release in releases)
                 {
                     if (release == null || release.draft || release.assets == null ||
-                        !Regex.IsMatch(release.tag_name ?? "", @"\Av[0-9]+(\.[0-9]+){3}\z") ||
-                        !Version.TryParse(release.tag_name.Substring(1), out var v) ||
-                        v <= installed || (best != null && v <= best.Version)) continue;
+                        !(release.tag_name ?? "").StartsWith("v", StringComparison.Ordinal) ||
+                        !ReleaseId.TryParse(release.tag_name.Substring(1), out var v) ||
+                        v.CompareTo(installed) <= 0 || (best != null && v.CompareTo(best.Version) <= 0)) continue;
                     foreach (var asset in release.assets)
                     {
                         if (asset == null || asset.name != "FlotsamMod.dll" ||
@@ -203,8 +204,7 @@ namespace FlotsamMod
                     File.Delete(Path.Combine(dir,flag));
                 var path = Path.Combine(dir, "FlotsamMod.download");
                 File.WriteAllBytes(path, bytes);
-                var name = AssemblyName.GetAssemblyName(path);
-                if (name.Name != "FlotsamMod" || name.Version != asset.Version)
+                if (ReleaseId.Read(path).CompareTo(asset.Version) != 0)
                     throw new InvalidDataException("The DLL does not match its release tag.");
                 EnsureInstaller(dir);
             }
@@ -291,9 +291,9 @@ namespace FlotsamMod
             failed = false;
             check = Task.Run(() =>
             {
-                var latest = Select(Get(Api, 4194304), new Version(0, 0, 0, 0));
+                var latest = Select(Get(Api, 4194304), ReleaseId.Parse("0.0.0.0"));
                 if (latest == null) throw new InvalidDataException("No verifiable releases.");
-                return latest.Version > Installed ? latest : null;
+                return latest.Version.CompareTo(Installed) > 0 ? latest : null;
             });
         }
 

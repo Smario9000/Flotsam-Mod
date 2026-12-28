@@ -2,11 +2,11 @@
 
 **0.0.1.16_hotfix-1 · Windows preview** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-The release name is `0.0.1.16_hotfix-1`. The updater requires a higher numeric build than the previous watchtower DLL (0.0.1.17), so the tag is `v0.0.1.18` and the DLL version is `0.0.1.18`.
+**Install this correction manually once.** Older updaters only recognize numeric tags. Close Flotsam, keep a backup of your old DLL outside Mods, and replace `Mods/FlotsamMod.dll`. The corrected updater understands hotfix tags on future releases.
 
-[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.18/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.16_hotfix-1/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
-**Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
+**Remove the old DLL before installing this one.** Windows **Properties → Details** shows file version `0.0.1.16` and product version `0.0.1.16_hotfix-1`. Keep the existing config and mod save folder. Back up your saves before testing.
 
 **Base game only. The maintainer does not own the DLC.** DLC content and compatibility have not been tested.
 
@@ -28,15 +28,15 @@ The release name is `0.0.1.16_hotfix-1`. The updater requires a higher numeric b
 
 For a first install, download the DLL manually. When upgrading from 0.0.1.5 or 0.0.1.6 the old helper still controls the restart. If the mod is missing, exit and launch normally through Epic before loading a community. On Windows, each visit to the main menu checks the [GitHub Releases page](https://github.com/Smario9000/Flotsam-Mod/releases) in the background through its public API. The check includes previews because this project publishes preview builds. GitHub receives a standard request with the mod version. No saves, credentials or configuration files are uploaded.
 
-The right panel shows the installed version and confirms when you are current. If the check fails it says so. **Download update** appears for a newer eligible release. Click it to see the installed and offered versions. **No** closes the prompt. **Yes** downloads the DLL and checks its size, SHA-256 digest from GitHub, assembly name and four-part version. Starting a game during the download cancels the automatic restart.
+The right panel shows the installed version and confirms when you are current. If the check fails it says so. **Download update** appears for a newer eligible release. Click it to see the installed and offered versions. **No** closes the prompt. **Yes** downloads the DLL and checks its size, SHA-256 digest from GitHub, assembly name, numeric version and hotfix suffix. Starting a game during the download cancels the automatic restart.
 
 Keep the menu open. A bundled Windows helper waits for Flotsam to exit, replaces `Mods/FlotsamMod.dll` and requests a fresh Epic launch. If the matching Epic installation cannot be found, it tries the local executable. If the launcher does not reopen the game, start it manually through Epic. Starting with updates initiated from 0.0.1.7, the helper clears the inherited MelonLoader flag and waits up to three minutes for the new mod to confirm setup. Check `restart.log` in the update folder. If you see a warning, check the loader log and save path before playing. The helper needs .NET Framework 4.7.2 or later and write access to Mods and UserData. No separate helper download is needed.
 
 Manual installation skips the archive step. Keep your outgoing DLL outside Mods before replacing it. On each launch, the mod creates missing Updates, Backups and Updater folders and checks FlotsamMod.Installer.exe against its embedded copy. Look for [Update] in Latest.log. An active installer delays the check until its lock clears. Startup repair does not download or install a new mod version.
 
-Previous .12 through .15 builds can update through the menu. Check Latest.log for `Mod 0.0.1.18`.
+Check Latest.log for `Mod 0.0.1.16_hotfix-1`.
 
-**Recovery** — Updates started from 0.0.1.11 reuse `UserData/FlotsamMod/Updates/Updater`. The helper is rewritten only when missing or different from the embedded copy. The next download replaces the staged file. Before swapping the live mod, the installer verifies a copy of the outgoing DLL in `UserData/FlotsamMod/Updates/Backups/FlotsamMod-X.Y.Z.A.dll`. Identical backups are reused. Different files with the same version receive numbered suffixes. An archive failure stops the swap.
+**Recovery** — Updates started from 0.0.1.11 reuse `UserData/FlotsamMod/Updates/Updater`. The helper is rewritten only when missing or different from the embedded copy. The next download replaces the staged file. Before swapping the live mod, the installer verifies a copy of the outgoing DLL in `UserData/FlotsamMod/Updates/Backups/FlotsamMod-X.Y.Z.A[_hotfix-N].dll`. Identical backups are reused. Different files with the same version receive numbered suffixes. An archive failure stops the swap.
 
 To roll back, close Flotsam and wait for the updater to finish. Save the current DLL somewhere outside Mods. Copy the desired archive into Mods as `FlotsamMod.dll`, replacing the installed file. Keep exactly one copy in Mods. Check the full version in Latest.log and decline newer offers if staying on that build. Backups cover DLLs only. Keep separate copies of your saves and configs.
 

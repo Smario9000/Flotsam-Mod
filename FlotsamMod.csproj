@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
-    <Version>0.0.1.18</Version>
-    <InformationalVersion>$(Version)</InformationalVersion>
+    <Version>0.0.1.16</Version>
+    <InformationalVersion>$(Version)_hotfix-1</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <FileVersion>$(Version)</FileVersion>
@@ -13,6 +13,7 @@
   <ItemGroup>
     <Compile Include="Classes/*/*.cs" />
     <Compile Include="Classes/Updates/Installer/Archive.cs" />
+    <Compile Include="Classes/Updates/Installer/ReleaseId.cs" />
     <Reference Include="UnityEngine.AnimationModule">
       <HintPath>$(NuGetPackageRoot)/unityengine.modules/2021.3.33/lib/net45/UnityEngine.AnimationModule.dll</HintPath>
       <Private>false</Private>

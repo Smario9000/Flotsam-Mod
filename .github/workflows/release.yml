@@ -20,7 +20,7 @@ jobs:
           dotnet-version: 8.0.x
       - name: Build and check version
         run: |
-          version=$(dotnet msbuild -getProperty:Version | tr -d '\r')
+          version=$(dotnet msbuild -getProperty:InformationalVersion | tr -d '\r')
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "v$version" = "${GITHUB_REF_NAME%-gameplay}"; fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
           dotnet build -c Release
@@ -34,6 +34,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease \
-            --title "Flotsam Mod 0.0.1.16_hotfix-1 — Minimap performance and propeller" \
-            --notes "Windows Mono preview. Build $VERSION. Incremental minimap rendering while moving, zoom from -3 to +3 plus one outward step per finished watchtower, and propeller position retained at idle. Back up your saves before testing. See the [installation instructions](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/GUIDE.md) and [changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md). In-game verification pending." \
+            --title "Flotsam Mod $VERSION — Minimap performance and propeller" \
+            --notes "Windows Mono preview. Release $VERSION. Install this correction manually once. Subsequent updates recognize hotfix suffixes. Incremental minimap rendering while moving, zoom from -3 to +3 plus one outward step per finished watchtower, and propeller position retained at idle. Back up your saves before testing. See the [installation instructions](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/GUIDE.md) and [changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md). In-game verification pending." \
             "bin/Release/net472/FlotsamMod.dll"

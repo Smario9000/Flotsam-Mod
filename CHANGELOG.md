@@ -2,7 +2,7 @@
 
 ## 0.0.1.16_hotfix-1 — Sailing with the minimap open
 
-Build 0.0.1.18 follows the watchtower DLL numbered 0.0.1.17. Existing updaters compare four numeric parts and verify the downloaded assembly. Older tags stay intact.
+Corrected the release tag and DLL metadata for this same hotfix. Install manually once because earlier updaters skip tags with suffixes. The Windows file version stays at `0.0.1.16`. Product version, menu, log, backup names and installer confirmations use `0.0.1.16_hotfix-1`. The updater compares all four parts first, then compares the hotfix number numerically. A subsequent hotfix no longer consumes a feature version.
 
 - A player reported hitches when moving with the chart zoomed in or out. Covering it or returning to zero helped. One log sample showed a 98.85 ms map peak and an 8 FPS low. The log cannot identify the exact operation responsible.
 - The old redraw scanned and painted the chart in a single pass. Scans and terrain rows now yield between batches with a soft 2 ms target. The previous texture, heading and hover markers remain together until the replacement is ready. The final draw and texture upload can still exceed the target. Hiding the map or changing zoom cancels stale work.

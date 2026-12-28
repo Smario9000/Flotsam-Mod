@@ -16,7 +16,8 @@ namespace FlotsamMod
 {
     public sealed class Main : MelonMod
     {
-        internal const string ReleaseName="0.0.1.16_hotfix-1";
+        internal static readonly string ReleaseName = typeof(Main).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion;
         public override void OnLateUpdate() => TownEffects.ApplySpin();
 
         public override void OnUpdate()
@@ -35,8 +36,7 @@ namespace FlotsamMod
             Updater.RepairStartup(MelonEnvironment.UserDataDirectory);
             try { Updater.Start(Assembly.Load("Assembly-CSharp"), message => ConsoleInfo.Info("Update",message)); }
             catch (Exception error) { LoggerInstance.Warning("Update check unavailable. " + error.Message); }
-            ConsoleInfo.Info("MainMod","Mod " + typeof(Main).Assembly.GetName().Version +
-                 " (" + ReleaseName + ") | Flotsam " + UnityInformationHandler.GameVersion);
+            ConsoleInfo.Info("MainMod","Mod " + ReleaseName + " | Flotsam " + UnityInformationHandler.GameVersion);
             try
             {
                 string data = MelonEnvironment.UserDataDirectory;

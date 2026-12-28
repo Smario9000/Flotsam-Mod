@@ -29,7 +29,7 @@ namespace FlotsamModInstaller
                     string root = Path.GetDirectoryName(exe);
                     string target = Path.Combine(root, "Mods", "FlotsamMod.dll");
                     string incoming = Path.Combine(folder, "FlotsamMod.download");
-                    var version = Version.Parse(args[1]);
+                    var version = ReleaseId.Parse(args[1]);
                     Validate(incoming, target, version, args[2]);
                     File.WriteAllText(Path.Combine(folder, "ready"), "ready");
                     if (!game.WaitForExit(120000) || !File.Exists(Path.Combine(folder, "install"))) return;
@@ -85,22 +85,22 @@ namespace FlotsamModInstaller
             }
         }
 
-        private static void Validate(string path, string target, Version version, string digest)
+        private static void Validate(string path, string target, ReleaseId version, string digest)
         {
             var old = AssemblyName.GetAssemblyName(target);
-            if (old.Name != "FlotsamMod" || old.Version >= version)
+            if (old.Name != "FlotsamMod" || ReleaseId.Read(target).CompareTo(version) >= 0)
                 throw new InvalidDataException("The installed mod changed or is already current.");
             Verify(path, version, digest);
         }
 
-        private static void Verify(string path, Version version, string digest)
+        private static void Verify(string path, ReleaseId version, string digest)
         {
             using (var stream = File.OpenRead(path))
             using (var sha = SHA256.Create())
                 if (!BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").Equals(digest, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("The download checksum changed.");
             var name = AssemblyName.GetAssemblyName(path);
-            if (name.Name != "FlotsamMod" || name.Version != version)
+            if (name.Name != "FlotsamMod" || ReleaseId.Read(path).CompareTo(version) != 0)
                 throw new InvalidDataException("Incorrect mod or version.");
         }
 

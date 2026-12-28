@@ -2,9 +2,9 @@
 
 **0.0.1.16_hotfix-1 · Windows preview** for Flotsam by Pajama Llama Games.
 
-The release name is `0.0.1.16_hotfix-1`. The updater requires a higher numeric build than the previous watchtower DLL (0.0.1.17), so the tag is `v0.0.1.18` and the DLL version is `0.0.1.18`.
+**Install this correction manually once.** Older updaters only recognize numeric tags. Close Flotsam, keep a backup of your old DLL outside Mods, and replace `Mods/FlotsamMod.dll`. The corrected updater understands hotfix tags on future releases.
 
-[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.18/FlotsamMod.dll) · [Installation and settings](GUIDE.md) · [Changelog](CHANGELOG.md) · [All releases](https://github.com/Smario9000/Flotsam-Mod/releases)
+[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.16_hotfix-1/FlotsamMod.dll) · [Installation and settings](GUIDE.md) · [Changelog](CHANGELOG.md) · [All releases](https://github.com/Smario9000/Flotsam-Mod/releases)
 
 **0.0.1.16_hotfix-1** spreads moving chart redraws across frames and holds the propeller at its last angle when stopped. Scroll over the minimap from −3 (close) to +3 (wide) with one extra outward step per finished active tower. Use F8 to compare frame times while sailing.
 
@@ -14,7 +14,7 @@ The mod adds configurable starting crews, food and fresh water, separate mod sav
 
 1. Back up your saves. Follow the [Windows guide](GUIDE.md#install-on-windows) to install MelonLoader for the Mono build.
 2. Close the game and put one copy of `FlotsamMod.dll` in `Flotsam/Mods`. Remove previous copies.
-3. Start through Epic. Check `MelonLoader/Latest.log` for `Mod 0.0.1.18`. Edit `UserData/FlotsamMod.cfg` while the game is closed. Mod saves live in `UserData/FlotsamMod/Saves`.
+3. Start through Epic. Check `MelonLoader/Latest.log` for `Mod 0.0.1.16_hotfix-1`. Edit `UserData/FlotsamMod.cfg` while the game is closed. Mod saves live in `UserData/FlotsamMod/Saves`.
 
 ## Compatibility
 
