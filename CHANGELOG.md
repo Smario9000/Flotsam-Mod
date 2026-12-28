@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.1.16_hotfix-1 — Sailing with the minimap open
+
+Build 0.0.1.18 follows the watchtower DLL numbered 0.0.1.17. Existing updaters compare four numeric parts and verify the downloaded assembly. Older tags stay intact.
+
+- A player reported hitches when moving with the chart zoomed in or out. Covering it or returning to zero helped. One log sample showed a 98.85 ms map peak and an 8 FPS low. The log cannot identify the exact operation responsible.
+- The old redraw scanned and painted the chart in a single pass. Scans and terrain rows now yield between batches with a soft 2 ms target. The previous texture, heading and hover markers remain together until the replacement is ready. The final draw and texture upload can still exceed the target. Hiding the map or changing zoom cancels stale work.
+- Wide views could repeatedly evict terrain samples from the fixed cache. Sample spacing now scales with the chart. Close views also use the incremental redraw path. Compare F8 readings along the same route in game before drawing conclusions about the speedup.
+- Zero follows the game sight setting plus a fog margin. The closer limit stays at −3. The wider limit starts at +3 and grows by one per completed active tower. This replaces the symmetric tower requirement.
+- Stopping previously released the propeller transform so the model could return to its starting pose. Keep applying the last shaft angle at idle and clear references on session change. Sound and wake still wind down separately.
+- Moved classes and installer sources into feature folders under Classes. Updated the project and Windows workflow to follow the moves. No game files are required to build.
+
 ## 0.0.1.16 — Watchtower zoom and island completion
 
 Published as build 0.0.1.17 because the updater requires a higher number than the previous hotfix.

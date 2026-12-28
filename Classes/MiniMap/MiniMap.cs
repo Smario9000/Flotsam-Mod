@@ -53,6 +53,9 @@ namespace FlotsamMod
             try
             {
                 var tower=game.GetType("WatchTower",true);
+                var worldMap=game.GetType("WorldMap",true);
+                baseRange=worldMap.GetField("_defaultFOWRange",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public);
+                towerRange=worldMap.GetField("_watchFOWRange",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public);
                 towers=AccessTools.Field(tower,"_instances");
                 enabledTower=tower.GetMethod("IsEnabled");
                 hooks.Patch(AccessTools.DeclaredMethod(game.GetType("CameraZoomController",true),"ZoomControls"),
@@ -67,27 +70,31 @@ namespace FlotsamMod
         private static int zoom,limit,wheelFrame=-1;
         private static Rect paintedArea;
         private static object zoomWorld;
-        private static string zoomLabel="Zoom 0/0";
-
+        private static string zoomLabel="0/+3";
+        private static float sight=500;
+        private static FieldInfo baseRange,towerRange;
         private static void SetZoom(int requested,int count)
         {
-            int step=Math.Max(-count,Math.Min(count,requested));
-            if (step==zoom && limit==count) return;
+            int step=Math.Max(-3,Math.Min(3+count,requested));
+            // 100 pixels of sight plus the last ten pixels for the fog margin.
+            float units=sight/100f*(step<0 ? 1f/(1-step*.25f) : 1+step*.25f);
+            if (step==zoom && limit==count && units==chart.Units) return;
             zoom=step;
             limit=count;
-            // Linear growth outward avoids an exponential increase in chart area.
-            chart.Units=step>=0 ? 5f/(1+step*.25f) : 5f*(1-step*.25f);
-            zoomLabel="Zoom "+(step>0?"+":"")+step+"/"+count;
+            chart.Units=units;
+            zoomLabel=(step>0?"+":"")+step+"/+"+(count+3);
             nextScan=next=0;
         }
 
-        private static void CountTowers(object world)
+        private static void CountTowers(object world,object map)
         {
             if (towers==null || enabledTower==null) return;
             int count=0;
             if (towers.GetValue(null) is IEnumerable list)
                 foreach (var tower in list)
                     if (tower is Component live && live && (bool)enabledTower.Invoke(tower,null)) count++;
+            var source=count>0 ? towerRange : baseRange;
+            sight=source?.GetValue(map) is float range && range>0 ? range : 500;
             SetZoom(ReferenceEquals(world,zoomWorld)?zoom:0,count);
             zoomWorld=world;
         }
@@ -107,7 +114,9 @@ namespace FlotsamMod
             wheelFrame=Time.frameCount;
             float magnitude=Math.Abs(delta);
             int ticks=Math.Max(1,(int)Math.Round(magnitude>=120 ? magnitude/120 : magnitude));
-            SetZoom(zoom+(delta>0?ticks:-ticks),limit);
+            int previous=zoom;
+            SetZoom(zoom+(delta>0?-ticks:ticks),limit);
+            if (zoom!=previous) work=null;
         }
 
         private static object Field(object o,string name) =>
@@ -174,6 +183,16 @@ namespace FlotsamMod
                 !(bool)Field(map,"_isChangingState") && ((ICollection)Get(hud,"OpenPanels")).Count==0;
         }
 
+        // Unity objects stay on the main thread. Keep the last published
+        // texture and hover positions intact until a complete redraw is ready.
+        private static IEnumerator work;
+        private static object workWorld;
+        private static long deadline;
+        private static bool Due => System.Diagnostics.Stopwatch.GetTimestamp()>=deadline;
+        private static readonly System.Collections.Generic.List<Chart.Marker> shown = new System.Collections.Generic.List<Chart.Marker>();
+        private static float shownNorthX,shownNorthY;
+        private static string shownHeading;
+
         internal static void Draw()
         {
             if (!ready || Event.current.type != EventType.Repaint || Time.unscaledTime < retry) return;
@@ -181,40 +200,47 @@ namespace FlotsamMod
             {
                 var hud = Field(manager,"UIManager") as Behaviour;
                 var controller = Field(manager,"WorldMapManager") as Behaviour;
-                if (!hud || !controller || !controller.isActiveAndEnabled) { visible=false; return; }
+                if (!hud || !controller || !controller.isActiveAndEnabled) { visible=false; work=null; return; }
                 var map = Field(controller,"WorldMap");
                 if (map is Behaviour full && full.isActiveAndEnabled)
                 {
-                    visible=false;
+                    visible=false; work=null;
                     var tip=IslandJournal.MapTip();
                     if (tip!=null) Tooltip(tip,Event.current.mousePosition,1f,Screen.width);
                     return;
                 }
-                if (!CanShow(map,hud)) { visible=false; return; }
+                if (!CanShow(map,hud)) { visible=false; work=null; return; }
                 var canvas = (Canvas)Get(hud,"Canvas");
-                if (!canvas || !canvas.isActiveAndEnabled) { visible=false; return; }
+                if (!canvas || !canvas.isActiveAndEnabled) { visible=false; work=null; return; }
                 float s = Mathf.Min(Screen.width/1920f,Screen.height/1080f);
                 float margin = Mathf.Max(52*s, 48*canvas.scaleFactor);
                 var area = new Rect(Screen.width-330*s,Screen.height-margin-Chart.Height*s,320*s,Chart.Height*s);
-                if (!Clear(canvas,area)) { visible=false; return; }
+                if (!Clear(canvas,area)) { visible=false; work=null; return; }
                 var world = Field(map,"_world");
-                if (world == null) { visible=false; return; }
-                if (!visible || !image || Time.unscaledTime >= next || !ReferenceEquals(lastWorld,world))
+                if (world == null) { visible=false; work=null; return; }
+                if (!ReferenceEquals(workWorld,world)) { work=null; visible=false; workWorld=world; }
+                if (work!=null || !visible || !image || Time.unscaledTime >= next)
                 {
-                    long started = System.Diagnostics.Stopwatch.GetTimestamp();
-                    if (!Refresh(map,world)) { visible=false; retry = Time.unscaledTime + .25f; return; }
+                    long started=System.Diagnostics.Stopwatch.GetTimestamp();
+                    deadline=started+System.Diagnostics.Stopwatch.Frequency/500;
+                    if (work==null) work=Refresh(map,world);
+                    if (!work.MoveNext())
+                    {
+                        work=null;
+                        lastWorld=world;
+                        next=Time.unscaledTime+.1f;
+                        visible=true;
+                    }
                     Meter.Sample((float)((System.Diagnostics.Stopwatch.GetTimestamp()-started)*1000.0 /
                         System.Diagnostics.Stopwatch.Frequency));
-                    lastWorld=world;
-                    next = Time.unscaledTime + .1f;
-                    visible = true;
                 }
+                if (!visible || !image) return;
                 paintedArea=area;
                 Paint(area,s);
             }
             catch (Exception e)
             {
-                visible=false;
+                visible=false; work=null;
                 retry = Time.unscaledTime + 1;
                 if (Time.unscaledTime < nextWarning) return;
                 nextWarning = Time.unscaledTime + 30;
@@ -222,7 +248,7 @@ namespace FlotsamMod
             }
         }
 
-        private static bool Refresh(object map, object world)
+        private static IEnumerator Refresh(object map, object world)
         {
             var center = (Vector3)Get(world,"TownheartWorldPosition");
             var forward = (Quaternion)Get(world,"TownheartRotation") * Vector3.forward;
@@ -230,7 +256,7 @@ namespace FlotsamMod
                 !visible || !ReferenceEquals(lastWorld,world) || Time.unscaledTime >= nextScan;
             // No water to repaint between inventory checks when at anchor.
             if (!scan && center.x==lastCenter.x && center.z==lastCenter.z &&
-                forward.x==lastForward.x && forward.z==lastForward.z) return true;
+                forward.x==lastForward.x && forward.z==lastForward.z) yield break;
             lastCenter=center;
             lastForward=forward;
             // WorldMapCompassPoint.LateUpdate applies this serialized world
@@ -241,11 +267,12 @@ namespace FlotsamMod
             chart.Orient(center.x,center.z,forward.x,forward.z,north.x,north.z);
             if (scan)
             {
-                CountTowers(world);
+                CountTowers(world,map);
                 float bounds=chart.Reach+100;
                 chart.Grids.Clear();
-                foreach (var tile in (IEnumerable)Field(map,"_tiles"))
+                foreach (var tile in Stable((IEnumerable)Field(map,"_tiles")))
                 {
+                    if (Due) yield return null;
                     var fog = Field(tile,"_fogOfWar") as Behaviour;
                     if (!fog || (bool)Field(fog,"_isPadding")) continue;
                     var vertices = (Vector3[])Field(fog,"_vertices");
@@ -263,20 +290,26 @@ namespace FlotsamMod
                         origin.z+(grid.Rows-1)*grid.StepZ<center.z-bounds)) continue;
                     chart.Grids.Add(grid);
                 }
-                if (chart.Grids.Count == 0) return false;
+                if (chart.Grids.Count == 0) throw new InvalidOperationException("Waiting for map fog data");
                 chart.Data.Begin(world,(IEnumerable)Get(world,"Tiles"));
                 markers.Clear();
-                foreach (var tile in (IEnumerable)Get(world,"Tiles"))
+                foreach (var tile in Stable((IEnumerable)Get(world,"Tiles")))
                 {
-                    Markers((IEnumerable)Get(tile,"PointsOfInterest"),false);
-                    Markers((IEnumerable)Get(tile,"Landmarks"),true);
+                    foreach (var pause in Markers((IEnumerable)Get(tile,"PointsOfInterest"),false)) yield return pause;
+                    foreach (var pause in Markers((IEnumerable)Get(tile,"Landmarks"),true)) yield return pause;
                 }
                 lastScanX=center.x;
                 lastScanZ=center.z;
                 nextScan=Time.unscaledTime+.5f;
             }
+            foreach (int row in chart.Background()) if (Due) yield return null;
+            if (Due) yield return null;
+            shownNorthX=chart.NorthX;
+            shownNorthY=chart.NorthY;
+            shownHeading=chart.Heading;
+            shown.Clear();
+            shown.AddRange(markers);
             chart.Data.Pins.Clear();
-            chart.Background();
             foreach (var marker in markers) chart.Redraw(marker);
             chart.Finish();
             if (!image)
@@ -284,13 +317,30 @@ namespace FlotsamMod
                     { hideFlags=HideFlags.HideAndDontSave, wrapMode=TextureWrapMode.Clamp };
             image.SetPixels32(chart.Pixels);
             image.Apply(false,false);
-            return true;
         }
 
-        private static void Markers(IEnumerable spawners,bool land)
+        // The game can add or remove entries while a redraw is suspended.
+        // Never keep a live collection enumerator across a frame boundary.
+        private static IEnumerable Stable(IEnumerable source)
         {
-            foreach (var item in spawners)
+            if (source is IList list)
             {
+                int count=list.Count;
+                for (int i=0;i<count && i<list.Count;i++) yield return list[i];
+            }
+            else
+            {
+                var copy=new ArrayList();
+                foreach (var entry in source) copy.Add(entry);
+                foreach (var entry in copy) yield return entry;
+            }
+        }
+
+        private static IEnumerable Markers(IEnumerable spawners,bool land)
+        {
+            foreach (var item in Stable(spawners))
+            {
+                if (Due) yield return null;
                 if (item == null || !scouted.Equals(scout.GetValue(item)) ||
                     !(bool)(land ? enabled : located).GetValue(item)) continue;
                 var p = (Vector3)position.GetValue(item);
@@ -331,7 +381,7 @@ namespace FlotsamMod
             }
             string islandText=null;
             float nearest=17*17;
-            foreach (var marker in markers)
+            foreach (var marker in shown)
             {
                 if (!marker.Drawn || marker.Island==null) continue;
                 float dx=marker.ScreenX-mx,dy=marker.ScreenY-my;
@@ -340,14 +390,14 @@ namespace FlotsamMod
             }
             if (islandText!=null) details=details==null ? islandText : islandText+"\n\n"+details;
             if (details!=null) Tooltip(details,mouse,s,area.x);
-            float x=chart.NorthX, y=chart.NorthY;
+            float x=shownNorthX, y=shownNorthY;
             for (int i=0;i<4;i++)
             {
                 Text(area,s,Chart.CX+122*x,Chart.CY+122*y,directions[i],15,i==0);
                 float old=x; x=-y; y=old;
             }
             Text(area,s,71,273,"Landmark",14,false);
-            Text(area,s,160,273,chart.Heading,17,false);
+            Text(area,s,160,273,shownHeading,17,false);
             Text(area,s,273,273,zoomLabel,13,false);
         }
 

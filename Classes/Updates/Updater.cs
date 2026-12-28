@@ -390,7 +390,7 @@ namespace FlotsamMod
                     failed ? "Update check unavailable" : "You have the latest version";
                 style.alignment = TextAnchor.MiddleCenter;
                 style.fontSize = (int)(19 * scale);
-                GUI.Box(area, "FlotsamMod v" + Installed + "\n" + status, style);
+                GUI.Box(area, "FlotsamMod " + Main.ReleaseName + "\n" + status, style);
                 return;
             }
             var title = busy ? "Preparing update…" : failed ? "Retry download" : "Download update";
@@ -401,7 +401,7 @@ namespace FlotsamMod
             if (!clicked || busy) return;
             // Native modal owns input so a Yes click cannot also start a game.
             var question = "Do you want to install the latest version of FlotsamMod?\n\n" +
-                Installed + " → " + offer.Version + (offer.Preview ? " (preview)" : "") +
+                Main.ReleaseName + " → " + offer.Version + (offer.Preview ? " (preview)" : "") +
                 "\n\nFlotsam will close and restart after the download is verified.";
             if (MessageBoxW(GetActiveWindow(), question, "FlotsamMod update", 0x124) != 6) return;
             consentMenu = menu;

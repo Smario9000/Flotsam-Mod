@@ -27,13 +27,13 @@ jobs:
           test -f bin/Release/net472/FlotsamMod.dll
       - name: Verify installer cancellation, locked DLL, backup and relaunch
         shell: powershell
-        run: ./Installer/Test-Update.ps1
+        run: ./Classes/Updates/Installer/Test-Update.ps1
       - name: Publish preview
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease \
-            --title "Flotsam Mod 0.0.1.16 — Watchtower zoom and island completion" \
-            --notes "Windows Mono preview. Build $VERSION. Scroll over the minimap to zoom one step each way per finished active watchtower. Revisit Rural Ruins and tool-locked sites to refresh completion badges. Includes a full-map hover fix. Back up your saves before testing. See the [installation instructions](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/GUIDE.md) and [changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md). In-game verification pending." \
+            --title "Flotsam Mod 0.0.1.16_hotfix-1 — Minimap performance and propeller" \
+            --notes "Windows Mono preview. Build $VERSION. Incremental minimap rendering while moving, zoom from -3 to +3 plus one outward step per finished watchtower, and propeller position retained at idle. Back up your saves before testing. See the [installation instructions](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/GUIDE.md) and [changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md). In-game verification pending." \
             "bin/Release/net472/FlotsamMod.dll"

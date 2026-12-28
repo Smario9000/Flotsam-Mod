@@ -38,7 +38,7 @@ namespace FlotsamMod
         // tiles with a nonzero offset. A screen-sized grid would swim on turns.
         internal void Begin(object current, IEnumerable active)
         {
-            Pins.Clear();
+            // Keep hover targets until the replacement texture is ready.
             bool changed = !ReferenceEquals(world,current);
             int n = 0;
             foreach (var tile in active)
@@ -72,15 +72,26 @@ namespace FlotsamMod
             }
         }
 
+        // Keep the visible circle inside the rolling 256-cell cache at every
+        // zoom. Previously opposite shores evicted each other on every turn.
+        private float spacing=5;
+        internal void SetSpacing(float units)
+        {
+            float step=Math.Max(5,units);
+            if (step==spacing) return;
+            spacing=step;
+            Array.Clear(samples,0,samples.Length);
+        }
+
         internal int Biome(float x,float z)
         {
             if (regions.Count == 0) return 0;
-            int i = (int)Math.Round(x/5), j = (int)Math.Round(z/5);
+            int i = (int)Math.Round(x/spacing), j = (int)Math.Round(z/spacing);
             long key = ((long)i<<32) | (uint)j;
             int index = (i & 255) | ((j & 255) << 8);
             if (samples[index] != 0 && keys[index] == key) return samples[index]-1;
             int kind = 0;
-            var point = new Vector2(i*5,j*5);
+            var point = new Vector2(i*spacing,j*spacing);
             foreach (var region in regions)
                 if (region.Bounds.Contains(point) && region.Contains(point))
                 { kind = region.Kind; break; }

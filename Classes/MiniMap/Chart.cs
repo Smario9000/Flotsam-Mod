@@ -72,12 +72,14 @@ namespace FlotsamMod
             Heading = Bearings[((degrees+22)/45)%8] + "  " + degrees.ToString("000") + "°";
         }
 
-        internal void Background()
+        internal IEnumerable<int> Background()
         {
+            Data.SetSpacing(Units);
             Array.Clear(above,0,Width);
             float ring=272.5f/Units;
             for (int row = 0; row < Height; row++)
             {
+                if ((row & 3)==0) yield return row;
                 int dy = row-CY, left = 0;
                 for (int col = 0; col < Width; col++)
                 {

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
-    <Version>0.0.1.17</Version>
+    <Version>0.0.1.18</Version>
     <InformationalVersion>$(Version)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AssemblyVersion>$(Version)</AssemblyVersion>
@@ -11,64 +11,53 @@
     <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="FlotsamMod.cs" />
-    <Compile Include="Installer/Archive.cs" />
-    <Compile Include="Diagnostics.cs" />
-    <Compile Include="Updater.cs" />
-    <Compile Include="TownSteering.cs" />
-    <Compile Include="Helm.cs" />
-    <Compile Include="CoastPanel.cs" />
-    <Compile Include="TownEffects.cs" />
-    <Compile Include="ChartData.cs" />
-    <Compile Include="CrewBrowser.cs" />
-    <Compile Include="MiniMap.cs" />
-    <Compile Include="IslandJournal.cs" />
-    <Compile Include="Chart.cs" />
+    <Compile Include="Classes/*/*.cs" />
+    <Compile Include="Classes/Updates/Installer/Archive.cs" />
     <Reference Include="UnityEngine.AnimationModule">
-      <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.AnimationModule.dll</HintPath>
+      <HintPath>$(NuGetPackageRoot)/unityengine.modules/2021.3.33/lib/net45/UnityEngine.AnimationModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.ParticleSystemModule">
-      <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.ParticleSystemModule.dll</HintPath>
+      <HintPath>$(NuGetPackageRoot)/unityengine.modules/2021.3.33/lib/net45/UnityEngine.ParticleSystemModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.UIModule">
-      <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.UIModule.dll</HintPath>
+      <HintPath>$(NuGetPackageRoot)/unityengine.modules/2021.3.33/lib/net45/UnityEngine.UIModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="System.Runtime.Serialization" />
-    <ProjectReference Include="Installer/Installer.csproj" ReferenceOutputAssembly="false" Private="false" />
-    <EmbeddedResource Include="Installer/bin/$(Configuration)/net472/FlotsamMod.Installer.exe" LogicalName="FlotsamMod.Installer.exe" />
+    <ProjectReference Include="Classes/Updates/Installer/Installer.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <EmbeddedResource Include="Classes/Updates/Installer/bin/$(Configuration)/net472/FlotsamMod.Installer.exe" LogicalName="FlotsamMod.Installer.exe" />
     <PackageDownload Include="UnityEngine.Modules" Version="[2021.3.33]" />
     <Reference Include="UnityEngine.InputLegacyModule">
-      <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.InputLegacyModule.dll</HintPath>
+      <HintPath>$(NuGetPackageRoot)/unityengine.modules/2021.3.33/lib/net45/UnityEngine.InputLegacyModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.PhysicsModule">
-      <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.PhysicsModule.dll</HintPath>
+      <HintPath>$(NuGetPackageRoot)/unityengine.modules/2021.3.33/lib/net45/UnityEngine.PhysicsModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.CoreModule">
-      <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.CoreModule.dll</HintPath>
+      <HintPath>$(NuGetPackageRoot)/unityengine.modules/2021.3.33/lib/net45/UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.IMGUIModule">
-      <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.IMGUIModule.dll</HintPath>
+      <HintPath>$(NuGetPackageRoot)/unityengine.modules/2021.3.33/lib/net45/UnityEngine.IMGUIModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.TextRenderingModule">
-      <HintPath>$(NuGetPackageRoot)unityengine.modules/2021.3.33/lib/net45/UnityEngine.TextRenderingModule.dll</HintPath>
+      <HintPath>$(NuGetPackageRoot)/unityengine.modules/2021.3.33/lib/net45/UnityEngine.TextRenderingModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- Reference the loader API only. The player's installation supplies it at runtime. -->
     <PackageDownload Include="HarmonyX" Version="[2.10.2]" />
     <Reference Include="0Harmony">
-      <HintPath>$(NuGetPackageRoot)harmonyx/2.10.2/lib/net45/0Harmony.dll</HintPath>
+      <HintPath>$(NuGetPackageRoot)/harmonyx/2.10.2/lib/net45/0Harmony.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <PackageDownload Include="LavaGang.MelonLoader" Version="[0.7.3]" />
     <Reference Include="MelonLoader">
-      <HintPath>$(NuGetPackageRoot)lavagang.melonloader/0.7.3/lib/net472/MelonLoader.dll</HintPath>
+      <HintPath>$(NuGetPackageRoot)/lavagang.melonloader/0.7.3/lib/net472/MelonLoader.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>

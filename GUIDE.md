@@ -1,10 +1,10 @@
 # Flotsam Mod
 
-**0.0.1.16 · Windows preview** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.1.16_hotfix-1 · Windows preview** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-The updater and DLL use build `0.0.1.17` because the previous hotfix already used build `0.0.1.16`.
+The release name is `0.0.1.16_hotfix-1`. The updater requires a higher numeric build than the previous watchtower DLL (0.0.1.17), so the tag is `v0.0.1.18` and the DLL version is `0.0.1.18`.
 
-[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.17/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.18/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
 **Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
 
@@ -34,7 +34,7 @@ Keep the menu open. A bundled Windows helper waits for Flotsam to exit, replaces
 
 Manual installation skips the archive step. Keep your outgoing DLL outside Mods before replacing it. On each launch, the mod creates missing Updates, Backups and Updater folders and checks FlotsamMod.Installer.exe against its embedded copy. Look for [Update] in Latest.log. An active installer delays the check until its lock clears. Startup repair does not download or install a new mod version.
 
-Previous .12 through .15 builds can update through the menu. Check Latest.log for `Mod 0.0.1.17`.
+Previous .12 through .15 builds can update through the menu. Check Latest.log for `Mod 0.0.1.18`.
 
 **Recovery** — Updates started from 0.0.1.11 reuse `UserData/FlotsamMod/Updates/Updater`. The helper is rewritten only when missing or different from the embedded copy. The next download replaces the staged file. Before swapping the live mod, the installer verifies a copy of the outgoing DLL in `UserData/FlotsamMod/Updates/Backups/FlotsamMod-X.Y.Z.A.dll`. Identical backups are reused. Different files with the same version receive numbered suffixes. An archive failure stops the swap.
 
@@ -76,7 +76,7 @@ The minimap sits above the bottom-right toolbar in normal town view. The gold bo
 
 Explored biomes have different water colors. White lines separate adjacent biome types. Pale fog, the compass and green landmark symbols use the same discovery and heading rules as before. The chart reads the game's fog and never scouts by itself.
 
-Move the pointer over the visible minimap and scroll up for a closer view or down for a wider view. The main camera should stay put, including at zoom limits. Move the pointer away to resume camera zoom. Each active, finished watchtower unlocks one step on either side of zero. With two towers you can use −2, −1, 0, +1 and +2. Zoom +1/2 means one step in with a limit of two. Removing a tower clamps the current step. Loading another world resets zoom to zero. Zoom never clears fog.
+Hover over the visible minimap and scroll up for a closer view or down for a wider one. Scroll elsewhere to zoom the main camera. Zero fits the sight radius with a small fog margin. Every town gets −3 through +3. Each finished active watchtower adds one outward step. With two towers the range is −3 through +5. Removing a tower clamps the current step. Loading another world resets zoom to zero. Zoom never clears fog. During a redraw the previous chart remains visible.
 
 Hover a resource circle to see the item names and remaining quantities. The letter represents the most plentiful item. A coral rim warns of pollution in at least one item. Pollution is inferred from the item name and salvage or consumption values. This is separate from regional water quality.
 

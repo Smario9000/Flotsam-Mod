@@ -46,11 +46,13 @@ namespace FlotsamMod
             running = true;
             if (start)
             {
+                // Keep the phase across taps. A replacement engine gets its own bind pose.
+                if (hull != source.transform) rotor=null;
                 hull = source.transform;
                 if (!audioFailed)
                     try { StartSound(source, marker); }
                     catch (Exception e) { audioFailed = true; Failure("audio",e); }
-                if (!visualFailed)
+                if (!visualFailed && !rotor)
                     try
                     {
                         var visual = AccessTools.Field(engine.GetType(),"_visual")?.GetValue(engine) as Component;
@@ -112,7 +114,7 @@ namespace FlotsamMod
         private static float phase;
         internal static void ApplySpin()
         {
-            if (!running || visualFailed || !rotor || !hull) return;
+            if (visualFailed || !rotor || !hull) return;
             try
             {
                 rotor.localRotation = rest;
@@ -290,6 +292,8 @@ namespace FlotsamMod
         internal static void Clear()
         {
             Stop();
+            rotor=hull=null;
+            phase=0;
             if (foam) UnityEngine.Object.Destroy(foam.gameObject);
             foam = null;
             audioFailed = visualFailed = wakeFailed = false;
@@ -301,7 +305,7 @@ namespace FlotsamMod
             if (!running) return;
             running = false;
             // Leave the last emitted foam to fade out naturally.
-            rotor = hull = null;
+            // Unity may restore the bind pose at idle. LateUpdate holds the last angle.
             residue = 0;
             playing = null;
             if (sound != null)
