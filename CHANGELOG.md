@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.1.16 — Map reveal hotfix
+
+1. The .15 journal asked Harmony for Categories on every unfinished visible action. A map reveal has no such property. Harmony logged the missing property before the null check could skip it. Resolve the property once on LandmarkActionSalvage and only read it for salvage actions. Other warnings remain enabled.
+2. The reported extra task is a separate issue. A map reveal listens for RegionScouted while active. The region can already be scouted without the specific island action completing. Epic 1.0.1f10 RevealMap calls VoronoiWorldRegion.Scout, which also covers neighbors. Count an idle reveal as satisfied in the journal only if it has no project and every affected region is flagged Scouted. Keep other tasks intact. No changes to native flags, jobs or saves.
+3. Show Reveal map for pending reveals and Map area already revealed for the covered case. Recheck known islands on full-map hover when loaded. A distant, unloaded island can still show the previous snapshot until revisited.
+4. Simulations covered mixed tasks, unscouted neighbors, completed coverage, active reveals, pending projects and unrelated actions. The original island still needs an in-game check.
+
 ## 0.0.1.15 — Island journal
 
 1. A scouted map symbol alone gives no evidence that the player inspected the island. Listen for a successful LandmarkPanel.Open. Require actual selection, a usable mooring point in boat range and an available action or completed island. Leaving the panel without dispatching anyone now gives a blue dot.

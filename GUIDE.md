@@ -1,8 +1,8 @@
 # Flotsam Mod
 
-**0.0.1.15 · Windows preview** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.1.16 · Windows preview** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.15/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.16/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
 **Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
 
@@ -32,7 +32,7 @@ Keep the menu open. A bundled Windows helper waits for Flotsam to exit, replaces
 
 Manual installation skips the archive step. Keep your outgoing DLL outside Mods before replacing it. On each launch, the mod creates missing Updates, Backups and Updater folders and checks FlotsamMod.Installer.exe against its embedded copy. Look for [Update] in Latest.log. An active installer delays the check until its lock clears. Startup repair does not download or install a new mod version.
 
-Previous .12 through .14 builds can update through the menu. Check Latest.log for `Mod 0.0.1.15`.
+Previous .12 through .14 builds can update through the menu. Check Latest.log for `Mod 0.0.1.16`.
 
 **Recovery** — Updates started from 0.0.1.11 reuse `UserData/FlotsamMod/Updates/Updater`. The helper is rewritten only when missing or different from the embedded copy. The next download replaces the staged file. Before swapping the live mod, the installer verifies a copy of the outgoing DLL in `UserData/FlotsamMod/Updates/Backups/FlotsamMod-X.Y.Z.A.dll`. Identical backups are reused. Different files with the same version receive numbered suffixes. An archive failure stops the swap.
 
@@ -97,7 +97,9 @@ With the minimap enabled, select an island in Town View inside the boat circle. 
 | Blue dot | Inspected with no recorded salvage. |
 | Yellow dash | Some salvage is gone and at least one task remains. |
 | Orange exclamation | A locked category requires items. This takes priority over yellow. Hover for the item names, required quantities and partial progress. |
-| Green check | Flotsam reports every island action complete. An empty pile alone is insufficient. |
+| Green check | All tasks are complete or the only remaining action is an already satisfied map reveal. An empty pile alone is insufficient. |
+
+If an old island shows one remaining task, revisit it within range. **Reveal map** means a map action remains. **Map area already revealed** means an idle reveal with no project covers an already scouted region and neighbors. Only the mod's display changes.
 
 Hover over the island on the minimap or in Map View. The list includes reserved goods still on the island. Tool amounts are the unlock costs, regardless of how many you already carry. Scouting restrictions still apply. The journal uses the last known list after an island unloads. It cannot identify requirements the game does not expose as item costs.
 

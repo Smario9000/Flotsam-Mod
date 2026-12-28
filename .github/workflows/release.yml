@@ -34,6 +34,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease \
-            --title "Flotsam Mod $VERSION — Island journal" \
-            --notes "Windows Mono preview. Select an island within boat range to record remaining supplies and tool costs. Hover on the minimap or full map. Notes are stored separately per save. Back up your saves before testing. See the [installation instructions](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/GUIDE.md) and [changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md). In-game verification pending." \
+            --title "Flotsam Mod $VERSION — Map reveal hotfix" \
+            --notes "Windows Mono preview. Fixes the repeated Categories warning and checks idle map reveals against regional scouting progress. Revisit older islands to refresh the journal. Back up your saves before testing. See the [installation instructions](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/GUIDE.md) and [changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md). In-game verification pending." \
             "bin/Release/net472/FlotsamMod.dll"

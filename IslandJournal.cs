@@ -21,7 +21,8 @@ namespace FlotsamMod
         }
         private static readonly Dictionary<string,Note> notes = new Dictionary<string,Note>();
         private static object auditor, hovered;
-        private static Type manager;
+        private static Type manager, salvage, reveal;
+        private static PropertyInfo categoriesProperty;
         private static Action<string> warn;
         private static DateTime retry;
         private static string[] pending;
@@ -42,6 +43,11 @@ namespace FlotsamMod
             warn=warning;
             if (game.GetType("LandmarkPanel")==null) return;
             manager=game.GetType("GameManager",true);
+            // Harmony logs failed optional lookups even with ?. after Property.
+            // Only the salvage action owns Categories. Scout and rescue do not.
+            salvage=game.GetType("LandmarkActionSalvage",true);
+            reveal=game.GetType("LandmarkActionRevealMap",true);
+            categoriesProperty=salvage.GetProperty("Categories") ?? throw new MissingMemberException("Salvage categories");
             // Category.ReturnCountedItems resets InventoryAuditor.Global. Never
             // clear an audit which the game's UI or job system might be using.
             auditor=Activator.CreateInstance(game.GetType("InventoryAuditor",true));
@@ -99,7 +105,7 @@ namespace FlotsamMod
                 foreach (var spawner in Spawners())
                     if (ReferenceEquals(P(spawner,"LandmarkBehaviour"),island))
                     {
-                        notes[Key(spawner)]=Read(island);
+                        notes[Key(spawner)]=Read(island,spawner);
                         return;
                     }
             }
@@ -114,25 +120,51 @@ namespace FlotsamMod
             bag[name]=old+count;
         }
 
-        private static Note Read(object island)
+        private static bool Scouted(object region)
+        {
+            if (region==null || !(P(region,"Flags") is Enum flags)) return false;
+            return flags.HasFlag((Enum)Enum.Parse(flags.GetType(),"Scouted"));
+        }
+
+        // RevealMap.RunTaskCoroutine calls VoronoiWorldRegion.Scout. That
+        // reveals this region AND its neighbors. The pin alone proves nothing.
+        // Never alter a project or dispatch a RegionScouted event ourselves.
+        private static bool AlreadyRevealed(object spawner,object action)
+        {
+            if (P(action,"State").ToString()!="Inactive" || (bool)P(action,"HasProject")) return false;
+            var region=P(spawner,"Region");
+            if (!Scouted(region) || !(P(region,"Neighbors") is IEnumerable neighbors)) return false;
+            foreach (var neighbor in neighbors)
+                if (!Scouted(neighbor)) return false;
+            return true;
+        }
+
+        private static Note Read(object island,object spawner)
         {
             var items=new SortedDictionary<string,int>();
             var tools=new SortedDictionary<string,int>();
-            bool partial=false, hidden=false;
+            bool partial=false, hidden=false, satisfied=false, needsMap=false;
             int left=0;
             foreach (var action in (IEnumerable)P(island,"Actions"))
             {
                 if ((bool)P(action,"IsCompleted"))
                 {
                     // Scouting alone does not mean any goods were taken.
-                    if (action.GetType().Name=="LandmarkActionSalvage") partial=true;
+                    if (salvage.IsInstanceOfType(action)) partial=true;
                     continue;
                 }
                 left++;
                 // Same visibility gate as LandmarkPanel.DisplayLandmarkActionUIs.
                 if ((bool)F(action,"RequiresScouting") && !(bool)P(island,"IsScouted"))
                 { hidden=true; continue; }
-                var categories=AccessTools.Property(action.GetType(),"Categories")?.GetValue(action) as IEnumerable;
+                if (reveal.IsInstanceOfType(action))
+                {
+                    if (AlreadyRevealed(spawner,action)) { left--; satisfied=true; }
+                    else needsMap=true;
+                    continue;
+                }
+                if (!salvage.IsInstanceOfType(action)) continue;
+                var categories=categoriesProperty.GetValue(action) as IEnumerable;
                 if (categories==null) continue;
                 foreach (var category in categories)
                 {
@@ -150,11 +182,13 @@ namespace FlotsamMod
                     }
                 }
             }
-            bool done=left==0 && (bool)Invoke(island,"ReturnIsCompleted");
+            bool done=left==0 && (satisfied || (bool)Invoke(island,"ReturnIsCompleted"));
             var state=done ? Status.Complete : tools.Count!=0 ? Status.Tools :
                 partial ? Status.Partial : Status.Viewed;
             var text=new StringBuilder((string)P(island,"Name"));
             text.Append(done ? "\nAll tasks complete" : partial ? "\nPartially complete" : "\nInspected");
+            if (satisfied) text.Append("\nMap area already revealed");
+            if (needsMap) text.Append("\nReveal map");
             if (!done)
             {
                 text.Append("  ·  ").Append(left).Append(left==1?" task left":" tasks left");
@@ -177,13 +211,21 @@ namespace FlotsamMod
                 if (!notes.TryGetValue(key,out note)) return null;
                 var island=P(spawner,"LandmarkBehaviour");
                 if (island is UnityEngine.Object live && live && P(island,"Landmark") is Component instance && instance)
-                    notes[key]=note=Read(island);
+                    notes[key]=note=Read(island,spawner);
             }
             catch (Exception e) { Report(e); }
             return note;
         }
         private static void Leaving(object __instance) => Lookup(__instance);
-        private static void Enter(object __instance) { hovered=__instance; }
+        private static void Enter(object __instance)
+        {
+            hovered=__instance;
+            try
+            {
+                if (notes.Count>0) Lookup(P(__instance,"LandmarkSpawner"));
+            }
+            catch (Exception e) { Report(e); }
+        }
         private static void Exit(object __instance) { if (ReferenceEquals(hovered,__instance)) hovered=null; }
         internal static string MapTip()
         {
