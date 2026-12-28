@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.1.16 — Watchtower zoom and island completion
+
+Published as build 0.0.1.17 because the updater requires a higher number than the previous hotfix.
+
+1. The Hotfix 1 report passed 11 of 12 checks. T14 failed on the full map. The town journal previously relied on Unity mouse-enter events there. Also listen to WorldMap.TryReturnRaycastLandmark, which Flotsam uses to decide whether its movement cursor is over an island. Clear missed hits and preserve the inspection requirement.
+2. Rural Ruins showed three completed rows, yet the tooltip listed two Bush Seeds and two Ficus Seeds. LandmarkActionSalvageUINew filters categories requiring special assignments or buildings. Apply that same filter. Follow the visible category checkmarks even when the parent action remains open. This also covers the last pickup after a tool unlock. A missing list or an unfinished separate objective still prevents an inferred green check. These changes only affect journal display.
+3. Count WatchTower instances with IsEnabled so unfinished towers do not grant zoom. The initial scale is five world units per pixel. Each step out adds 25% of the base range. Steps in use the reciprocal scale. Apply the same projection to fog, biome edges, the distance ring and icons. Rescan on zoom and show the current step and limit.
+4. Intercept wheel input at CameraZoomController.ZoomControls over the last visible chart rectangle. Leave camera interpolation intact. Clamp zoom after demolition. Prefer the closest inspected island in a cluster so neighboring lists do not merge.
+5. Simulated checks covered camera input, finished and unfinished towers, removal, hidden rows, a tool unlock, the last pickup, pending objectives and map cursor entry and exit. Live Epic testing remains pending.
+
 ## 0.0.1.15 Hotfix 1 — Map reveal
 
 The published DLL and updater tag retain build number `0.0.1.16` so existing installations can receive the fix.

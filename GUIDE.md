@@ -1,10 +1,10 @@
 # Flotsam Mod
 
-**0.0.1.15 Hotfix 1 · Windows preview** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.1.16 · Windows preview** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-The updater and DLL properties show build `0.0.1.16` for this hotfix.
+The updater and DLL use build `0.0.1.17` because the previous hotfix already used build `0.0.1.16`.
 
-[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.16/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.17/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
 **Remove the old DLL before installing this one.** Windows **Properties → Details** shows the four-part file and product versions. Keep the existing config and mod save folder. Back up your saves before testing.
 
@@ -34,7 +34,7 @@ Keep the menu open. A bundled Windows helper waits for Flotsam to exit, replaces
 
 Manual installation skips the archive step. Keep your outgoing DLL outside Mods before replacing it. On each launch, the mod creates missing Updates, Backups and Updater folders and checks FlotsamMod.Installer.exe against its embedded copy. Look for [Update] in Latest.log. An active installer delays the check until its lock clears. Startup repair does not download or install a new mod version.
 
-Previous .12 through .15 builds can update through the menu. Check Latest.log for `Mod 0.0.1.16`.
+Previous .12 through .15 builds can update through the menu. Check Latest.log for `Mod 0.0.1.17`.
 
 **Recovery** — Updates started from 0.0.1.11 reuse `UserData/FlotsamMod/Updates/Updater`. The helper is rewritten only when missing or different from the embedded copy. The next download replaces the staged file. Before swapping the live mod, the installer verifies a copy of the outgoing DLL in `UserData/FlotsamMod/Updates/Backups/FlotsamMod-X.Y.Z.A.dll`. Identical backups are reused. Different files with the same version receive numbered suffixes. An archive failure stops the swap.
 
@@ -76,6 +76,8 @@ The minimap sits above the bottom-right toolbar in normal town view. The gold bo
 
 Explored biomes have different water colors. White lines separate adjacent biome types. Pale fog, the compass and green landmark symbols use the same discovery and heading rules as before. The chart reads the game's fog and never scouts by itself.
 
+Move the pointer over the visible minimap and scroll up for a closer view or down for a wider view. The main camera should stay put, including at zoom limits. Move the pointer away to resume camera zoom. Each active, finished watchtower unlocks one step on either side of zero. With two towers you can use −2, −1, 0, +1 and +2. Zoom +1/2 means one step in with a limit of two. Removing a tower clamps the current step. Loading another world resets zoom to zero. Zoom never clears fog.
+
 Hover a resource circle to see the item names and remaining quantities. The letter represents the most plentiful item. A coral rim warns of pollution in at least one item. Pollution is inferred from the item name and salvage or consumption values. This is separate from regional water quality.
 
 | Symbol | Resource |
@@ -102,6 +104,8 @@ With the minimap enabled, select an island in Town View inside the boat circle. 
 | Green check | All tasks are complete or the only remaining action is an already satisfied map reveal. An empty pile alone is insufficient. |
 
 If an old island shows one remaining task, revisit it within range. **Reveal map** means a map action remains. **Map area already revealed** means an idle reveal with no project covers an already scouted region and neighbors. Only the mod's display changes.
+
+The journal follows the visible salvage rows in the island panel. Resources requiring separate buildings or assignment types are excluded. All visible rows must have their green checks and other objectives must be resolved. Revisit old sites in range to refresh their saved counts.
 
 Hover over the island on the minimap or in Map View. The list includes reserved goods still on the island. Tool amounts are the unlock costs, regardless of how many you already carry. Scouting restrictions still apply. The journal uses the last known list after an island unloads. It cannot identify requirements the game does not expose as item costs.
 

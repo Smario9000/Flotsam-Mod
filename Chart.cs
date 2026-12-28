@@ -29,7 +29,8 @@ namespace FlotsamMod
     {
         internal const int Width = 320, Height = 296, CX = 160, CY = 133;
         private const int Radius = 110;
-        private const float Units = 5f;
+        internal float Units = 5f;
+        internal float Reach => 110f*Units;
         internal readonly ChartData Data = new ChartData();
         private readonly int[] above = new int[Width];
         // Epic 1.0.1f10 WorldRegionType, from None through PollutionBelt.
@@ -74,6 +75,7 @@ namespace FlotsamMod
         internal void Background()
         {
             Array.Clear(above,0,Width);
+            float ring=272.5f/Units;
             for (int row = 0; row < Height; row++)
             {
                 int dy = row-CY, left = 0;
@@ -103,7 +105,7 @@ namespace FlotsamMod
                             (byte)((sea.b+grid-shade)*(1-fog)+236*fog),255);
                         if (d > 108*108) color = Foam;
                         else if (border) color = White;
-                        else if (d >= 54*54 && d < 55*55) color = Paint(0x689fb9);
+                        else if (d >= (ring-.5f)*(ring-.5f) && d < (ring+.5f)*(ring+.5f)) color = Paint(0x689fb9);
                     }
                     else above[col] = left = 0;
                     Pixels[(Height-1-row)*Width+col] = color;
@@ -136,7 +138,7 @@ namespace FlotsamMod
         {
             marker.Drawn=false;
             float dx = marker.X-x, dz = marker.Z-z;
-            if (dx*dx+dz*dz > 500*500 || Fog(marker.X,marker.Z) >= .98f) return;
+            if (dx*dx+dz*dz > 10000f*Units*Units || Fog(marker.X,marker.Z) >= .98f) return;
             int col = CX+(int)Math.Round((dx*fz-dz*fx)/Units);
             int row = CY-(int)Math.Round((dx*fx+dz*fz)/Units);
             var pin = marker.Pin;

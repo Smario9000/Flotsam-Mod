@@ -143,7 +143,7 @@ namespace FlotsamMod
         {
             var items=new SortedDictionary<string,int>();
             var tools=new SortedDictionary<string,int>();
-            bool partial=false, hidden=false, satisfied=false, needsMap=false;
+            bool rowsDone=false, partial=false, hidden=false, satisfied=false, needsMap=false;
             int left=0;
             foreach (var action in (IEnumerable)P(island,"Actions"))
             {
@@ -166,8 +166,16 @@ namespace FlotsamMod
                 if (!salvage.IsInstanceOfType(action)) continue;
                 var categories=categoriesProperty.GetValue(action) as IEnumerable;
                 if (categories==null) continue;
+                // LandmarkActionSalvageUINew.InitializeCategoryPanels hides
+                // assignment/building-only resources (e.g. seed gathering).
+                // Match its rows, then use the same check as the green UI tick.
+                bool visibleRow=false, allChecked=true;
                 foreach (var category in categories)
                 {
+                    if ((bool)P(category,"RequiresAssignmentType") || (bool)P(category,"RequiresBuildable")) continue;
+                    visibleRow=true;
+                    if ((bool)Invoke(category,"ReturnIsCompleted")) { partial=true; continue; }
+                    allChecked=false;
                     Invoke(auditor,"Reset");
                     Invoke(category,"CountItems",auditor);
                     int remaining=(int)P(auditor,"TotalItemCount");
@@ -181,8 +189,9 @@ namespace FlotsamMod
                             Add(tools,cost[0],(int)cost[1]);
                     }
                 }
+                if (visibleRow && allChecked) { left--; rowsDone=true; }
             }
-            bool done=left==0 && (satisfied || (bool)Invoke(island,"ReturnIsCompleted"));
+            bool done=left==0 && (rowsDone || satisfied || (bool)Invoke(island,"ReturnIsCompleted"));
             var state=done ? Status.Complete : tools.Count!=0 ? Status.Tools :
                 partial ? Status.Partial : Status.Viewed;
             var text=new StringBuilder((string)P(island,"Name"));
@@ -217,6 +226,16 @@ namespace FlotsamMod
             return note;
         }
         private static void Leaving(object __instance) => Lookup(__instance);
+        // MouseMovementCursorProperties uses the map's own raycast. Unity's
+        // OnMouseEnter alone can miss these colliders in the full map.
+        private static int hitFrame=-1;
+        internal static void Hit(bool __result,object __0)
+        {
+            hitFrame=Time.frameCount;
+            if (!__result || __0==null) hovered=null;
+            else if (!ReferenceEquals(hovered,__0)) Enter(__0);
+        }
+
         private static void Enter(object __instance)
         {
             hovered=__instance;
@@ -230,6 +249,7 @@ namespace FlotsamMod
         internal static string MapTip()
         {
             if (hovered==null || notes.Count==0) return null;
+            if (hitFrame>=0 && Time.frameCount-hitFrame>1) { hovered=null; hitFrame=-1; return null; }
             try
             {
                 var spawner=P(hovered,"LandmarkSpawner");
@@ -255,7 +275,7 @@ namespace FlotsamMod
 
         private static void End()
         {
-            notes.Clear(); hovered=null; pending=null; pendingRun=null;
+            notes.Clear(); hitFrame=-1; hovered=null; pending=null; pendingRun=null;
         }
         private static void Load(object __instance)
         {

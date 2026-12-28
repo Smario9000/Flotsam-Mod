@@ -43,7 +43,71 @@ namespace FlotsamMod
                 postfix: new HarmonyMethod(typeof(MiniMap), nameof(OverviewReady)));
             try { IslandJournal.Install(game,logger); }
             catch (Exception e) { warn("Island journal unavailable. "+e.GetBaseException()); }
+            var hooks=new HarmonyLib.Harmony("Smario9000.FlotsamMod.ChartInput");
+            try
+            {
+                var ray=game.GetType("WorldMap")?.GetMethod("TryReturnRaycastLandmark");
+                if (ray!=null) hooks.Patch(ray,postfix:new HarmonyMethod(typeof(IslandJournal),nameof(IslandJournal.Hit)));
+            }
+            catch (Exception e) { warn("Map cursor fallback unavailable. "+e.Message); }
+            try
+            {
+                var tower=game.GetType("WatchTower",true);
+                towers=AccessTools.Field(tower,"_instances");
+                enabledTower=tower.GetMethod("IsEnabled");
+                hooks.Patch(AccessTools.DeclaredMethod(game.GetType("CameraZoomController",true),"ZoomControls"),
+                    prefix:new HarmonyMethod(typeof(MiniMap),nameof(Wheel)));
+            }
+            catch (Exception e) { warn("Minimap zoom unavailable. "+e.Message); }
             ready = true;
+        }
+
+        private static FieldInfo towers;
+        private static MethodInfo enabledTower;
+        private static int zoom,limit,wheelFrame=-1;
+        private static Rect paintedArea;
+        private static object zoomWorld;
+        private static string zoomLabel="Zoom 0/0";
+
+        private static void SetZoom(int requested,int count)
+        {
+            int step=Math.Max(-count,Math.Min(count,requested));
+            if (step==zoom && limit==count) return;
+            zoom=step;
+            limit=count;
+            // Linear growth outward avoids an exponential increase in chart area.
+            chart.Units=step>=0 ? 5f/(1+step*.25f) : 5f*(1-step*.25f);
+            zoomLabel="Zoom "+(step>0?"+":"")+step+"/"+count;
+            nextScan=next=0;
+        }
+
+        private static void CountTowers(object world)
+        {
+            if (towers==null || enabledTower==null) return;
+            int count=0;
+            if (towers.GetValue(null) is IEnumerable list)
+                foreach (var tower in list)
+                    if (tower is Component live && live && (bool)enabledTower.Invoke(tower,null)) count++;
+            SetZoom(ReferenceEquals(world,zoomWorld)?zoom:0,count);
+            zoomWorld=world;
+        }
+
+        // CameraZoomController.Update passes Rewired input to ZoomControls
+        // before interpolating. Consume only a wheel event on the visible HUD.
+        // Swallow it even at a limit so the town camera never takes over there.
+        private static void Wheel(ref float __0)
+        {
+            if (!visible || !Application.isFocused) return;
+            float delta=Input.mouseScrollDelta.y;
+            if (delta==0) return;
+            var mouse=Input.mousePosition;
+            if (!paintedArea.Contains(new Vector2(mouse.x,Screen.height-mouse.y))) return;
+            __0=0;
+            if (wheelFrame==Time.frameCount) return;
+            wheelFrame=Time.frameCount;
+            float magnitude=Math.Abs(delta);
+            int ticks=Math.Max(1,(int)Math.Round(magnitude>=120 ? magnitude/120 : magnitude));
+            SetZoom(zoom+(delta>0?ticks:-ticks),limit);
         }
 
         private static object Field(object o,string name) =>
@@ -145,6 +209,7 @@ namespace FlotsamMod
                     next = Time.unscaledTime + .1f;
                     visible = true;
                 }
+                paintedArea=area;
                 Paint(area,s);
             }
             catch (Exception e)
@@ -176,6 +241,8 @@ namespace FlotsamMod
             chart.Orient(center.x,center.z,forward.x,forward.z,north.x,north.z);
             if (scan)
             {
+                CountTowers(world);
+                float bounds=chart.Reach+100;
                 chart.Grids.Clear();
                 foreach (var tile in (IEnumerable)Field(map,"_tiles"))
                 {
@@ -191,9 +258,9 @@ namespace FlotsamMod
                     // Eliminate distant meshes once per scan instead of
                     // sampling them for all 38,000 pixels inside the compass.
                     if (grid.StepX>0 && grid.StepZ>0 &&
-                        (origin.x>center.x+650 || origin.z>center.z+650 ||
-                        origin.x+(grid.Columns-1)*grid.StepX<center.x-650 ||
-                        origin.z+(grid.Rows-1)*grid.StepZ<center.z-650)) continue;
+                        (origin.x>center.x+bounds || origin.z>center.z+bounds ||
+                        origin.x+(grid.Columns-1)*grid.StepX<center.x-bounds ||
+                        origin.z+(grid.Rows-1)*grid.StepZ<center.z-bounds)) continue;
                     chart.Grids.Add(grid);
                 }
                 if (chart.Grids.Count == 0) return false;
@@ -230,7 +297,7 @@ namespace FlotsamMod
                 try
                 {
                     float dx=p.x-lastCenter.x, dz=p.z-lastCenter.z;
-                    if (dx*dx+dz*dz>550*550 || chart.Fog(p.x,p.z)>=.98f) continue;
+                    if (dx*dx+dz*dz>(100*chart.Units+90)*(100*chart.Units+90) || chart.Fog(p.x,p.z)>=.98f) continue;
                     var pin = land ? null : chart.Data.Read(item,0,0);
                     if (land || pin!=null) markers.Add(new Chart.Marker { X=p.x,Z=p.z,Pin=pin,Island=land ? IslandJournal.Lookup(item) : null });
                 }
@@ -262,13 +329,16 @@ namespace FlotsamMod
                 if (Math.Abs(pin.X-Chart.CX)>10 || pin.Y-Chart.CY < -15 || pin.Y-Chart.CY > 11)
                     Text(area,s,pin.X,pin.Y,pin.Code,13,pin.Polluted);
             }
+            string islandText=null;
+            float nearest=17*17;
             foreach (var marker in markers)
             {
                 if (!marker.Drawn || marker.Island==null) continue;
                 float dx=marker.ScreenX-mx,dy=marker.ScreenY-my;
-                if (dx*dx+dy*dy<=17*17)
-                    details=details==null ? marker.Island.Text : details+"\n\n"+marker.Island.Text;
+                float distance=dx*dx+dy*dy;
+                if (distance<=nearest) { nearest=distance; islandText=marker.Island.Text; }
             }
+            if (islandText!=null) details=details==null ? islandText : islandText+"\n\n"+details;
             if (details!=null) Tooltip(details,mouse,s,area.x);
             float x=chart.NorthX, y=chart.NorthY;
             for (int i=0;i<4;i++)
@@ -278,7 +348,7 @@ namespace FlotsamMod
             }
             Text(area,s,71,273,"Landmark",14,false);
             Text(area,s,160,273,chart.Heading,17,false);
-            Text(area,s,273,273,"Hover",14,false);
+            Text(area,s,273,273,zoomLabel,13,false);
         }
 
         private static GUIStyle tipStyle;
