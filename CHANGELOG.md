@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.0.1.16 — Map reveal hotfix
+## 0.0.1.15 Hotfix 1 — Map reveal
+
+The published DLL and updater tag retain build number `0.0.1.16` so existing installations can receive the fix.
 
 1. The .15 journal asked Harmony for Categories on every unfinished visible action. A map reveal has no such property. Harmony logged the missing property before the null check could skip it. Resolve the property once on LandmarkActionSalvage and only read it for salvage actions. Other warnings remain enabled.
 2. The reported extra task is a separate issue. A map reveal listens for RegionScouted while active. The region can already be scouted without the specific island action completing. Epic 1.0.1f10 RevealMap calls VoronoiWorldRegion.Scout, which also covers neighbors. Count an idle reveal as satisfied in the journal only if it has no project and every affected region is flagged Scouted. Keep other tasks intact. No changes to native flags, jobs or saves.

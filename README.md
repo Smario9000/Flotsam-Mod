@@ -1,10 +1,12 @@
 # FlotsamMod
 
-**0.0.1.16 · Windows preview** for Flotsam by Pajama Llama Games.
+**0.0.1.15 Hotfix 1 · Windows preview** for Flotsam by Pajama Llama Games.
+
+The updater and DLL properties show build `0.0.1.16` for this hotfix.
 
 [Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.16/FlotsamMod.dll) · [Installation and settings](GUIDE.md) · [Changelog](CHANGELOG.md) · [All releases](https://github.com/Smario9000/Flotsam-Mod/releases)
 
-**0.0.1.16** fixes repeated salvage category warnings and checks whether a lookout’s map area is already revealed. Revisit previously recorded islands to refresh older notes.
+**0.0.1.15 Hotfix 1** fixes repeated salvage category warnings and checks whether a lookout’s map area is already revealed. Revisit previously recorded islands to refresh older notes.
 
 The mod adds configurable starting crews, food and fresh water, separate mod saves, town steering and a compass minimap. Press **F9** in town to try different coasting times. New configurations start at 2.3 seconds. Press **F7** once in normal Town View for 10 food and 10 fresh water, even over capacity. Select an accessible island within boat range to record its remaining items and required tools. Hover over it on either map to review your notes. Blue means inspected, yellow means partly salvaged, orange indicates a tool requirement and a green check marks completion. Keep a copy of your current DLL outside Mods before manual installation. In-game verification is pending.
 
