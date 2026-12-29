@@ -13,6 +13,8 @@ namespace FlotsamMod
 {
     internal static class Settings
     {
+        internal static int TowerBonus { get; private set; } = LiveOptions.DefaultBonus;
+        internal static bool FemaleOnly { get; private set; }
         internal static int StartingCharacters { get; private set; }
         internal static int FoodPerExtraDrifter { get; private set; }
         internal static int FreshWaterPerExtraDrifter { get; private set; }
@@ -32,9 +34,11 @@ namespace FlotsamMod
             string file = Path.Combine(data, "FlotsamMod.cfg");
             CoastPanel.FilePath = file; CoastPanel.Seconds = 2.3f; bool hasCoast = false;
             if (!File.Exists(file))
-                File.WriteAllText(file, "# Restart after editing.\nFemaleOnly = true\n" + CrewDefault + FoodDefault + WaterDefault + KeysDefault + MapDefault);
+                File.WriteAllText(file, "# Ctrl+Shift+F8 opens live settings.\nFemaleOnly = true\n" + CrewDefault + FoodDefault + WaterDefault + KeysDefault + MapDefault);
 
             bool? female = null;
+            bool hasBonus=false;
+            TowerBonus=LiveOptions.DefaultBonus;
             bool hasShow = false, hasAdvanced = false;
             Meter.Show = Meter.Advanced = true;
             bool hasFood = false, hasWater = false;
@@ -48,6 +52,12 @@ namespace FlotsamMod
                 var pair = raw.Split('#')[0].Split(new[] { '=' }, 2);
                 if (pair.Length != 2) continue;
                 string key = pair[0].Trim(), value = pair[1].Trim();
+                if (key.Equals("ExtraTowerRadius",StringComparison.OrdinalIgnoreCase))
+                {
+                    hasBonus=true;
+                    if(int.TryParse(value,out int bonus) && LiveOptions.ValidBonus(bonus)) TowerBonus=bonus;
+                    else MelonLogger.Warning("Invalid ExtraTowerRadius. Using 125.");
+                }
                 if (key.Equals("CoastSeconds", StringComparison.OrdinalIgnoreCase)) { hasCoast = true; if (CoastPanel.Parse(value,out float seconds)) CoastPanel.Seconds = seconds; else MelonLogger.Warning("Invalid CoastSeconds. Using 2.3 seconds."); }
                 if (key.Equals("ShowFPS",StringComparison.OrdinalIgnoreCase)) { hasShow = true; Meter.Show = !bool.TryParse(value,out bool on) || on; }
                 if (key.Equals("AdvancedFPS",StringComparison.OrdinalIgnoreCase)) { hasAdvanced = true; Meter.Advanced = !bool.TryParse(value,out bool on) || on; }
@@ -80,7 +90,7 @@ namespace FlotsamMod
             // Keep supplies beside the crew count on upgrade. Preserve the
             // player's comments, settings and line endings. Don't truncate the
             // existing file if writing the new settings fails.
-            if (!hasCrew || !hasKeys || !hasMap || !hasFood || !hasWater || !hasShow || !hasAdvanced || !hasCoast)
+            if (!hasBonus || !hasCrew || !hasKeys || !hasMap || !hasFood || !hasWater || !hasShow || !hasAdvanced || !hasCoast)
             {
                 try
                 {
@@ -97,6 +107,7 @@ namespace FlotsamMod
                         updated += nl + ((hasKeys ? "" : KeysDefault) + (hasMap ? "" : MapDefault)).Replace("\n",nl);
                     if (!hasShow) updated += nl + "# F8 toggles the FPS counter for this session." + nl + "ShowFPS = true" + nl;
                     if (!hasAdvanced) updated += nl + "AdvancedFPS = true" + nl;
+                    if (!hasBonus) updated += nl + "# Detection radius per enabled watchtower after the first (0 to 1000)." + nl + "ExtraTowerRadius = 125" + nl;
                     if (!hasCoast) updated += nl + "# F9 adjusts town coasting in seconds (0.1 to 10)." + nl + "CoastSeconds = 2.3" + nl;
                     string temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
                     try
@@ -112,7 +123,8 @@ namespace FlotsamMod
                 }
             }
             if (!female.HasValue) MelonLogger.Warning("Missing or invalid FemaleOnly. Using false until corrected.");
-            return female ?? false;
+            FemaleOnly=female ?? false;
+            return FemaleOnly;
         }
 
         // Guard against accidental giant spawn loops. 100 is a mod safeguard,

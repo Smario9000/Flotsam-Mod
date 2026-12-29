@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Classes/Core/LiveOptions.cs" />
+    <Compile Include="../../Classes/Saves/JournalSave.cs" />
+    <Compile Include="../../Classes/MiniMap/AwayCrew.cs" />
+    <Compile Include="../../Classes/Content/PlazaSize.cs" />
+    <Compile Include="../../Classes/Content/ItemCatalog.cs" />
+  </ItemGroup>
+</Project>

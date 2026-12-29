@@ -16,7 +16,7 @@ namespace FlotsamMod
         internal static void Sample(float ms) { peak = Math.Max(peak,ms); }
         internal static void Tick()
         {
-            if (Input.GetKeyDown(KeyCode.F8))
+            if (!DebugMenu.BlockPlain && Input.GetKeyDown(KeyCode.F8))
             {
                 Show = !Show;
                 elapsed = peak = 0;

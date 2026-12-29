@@ -1,18 +1,18 @@
 # Flotsam Mod
 
-**0.0.1.16_hotfix-1 · Windows preview** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.2.0 · Windows Mono** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
-**Install this correction manually once.** Older updaters only recognize numeric tags. Close Flotsam, keep a backup of your old DLL outside Mods, and replace `Mods/FlotsamMod.dll`. The corrected updater understands hotfix tags on future releases.
+For manual installs including upgrades from dev.5, close Flotsam, back up your saves and Islands folder, keep the old DLL outside Mods, and replace `Mods/FlotsamMod.dll`.
 
-[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.16_hotfix-1/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.2.0/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
-**Remove the old DLL before installing this one.** Windows **Properties → Details** shows file version `0.0.1.16` and product version `0.0.1.16_hotfix-1`. Keep the existing config and mod save folder. Back up your saves before testing.
+**Remove the old DLL before installing this one.** Windows **Properties → Details** shows file version `0.0.2.0` and product version `0.0.2.0`. Keep the existing config and mod save folder. Back up your saves before testing.
 
 **Base game only. The maintainer does not own the DLC.** DLC content and compatibility have not been tested.
 
 | Store | Version and evidence |
 | --- | --- |
-| [Epic Games Store](https://store.epicgames.com/p/flotsam-266287) | Confirmed **1.0.1f10** on Unity **6000.3.28f1**. The supplied managed assembly supports targeting Mono. An in-game test is pending. |
+| [Epic Games Store](https://store.epicgames.com/p/flotsam-266287) | Confirmed **1.0.1f10** on Unity **6000.3.28f1**. The supplied managed assembly supports targeting Mono. Tested on the base game. |
 | [Steam](https://store.steampowered.com/app/821250/Flotsam/) | The [1.1.0 announcement](https://store.steampowered.com/news/app/821250/view/1852363463725159) introduced Freezing Winds, Cold Fog, Heavy Rain, Tropical Rain and Heatwave. A [1.1.0f1 hotfix](https://store.steampowered.com/news/app/821250/view/1852363463741214) followed. Steam compatibility is untested. |
 
 ## Install on Windows
@@ -34,7 +34,7 @@ Keep the menu open. A bundled Windows helper waits for Flotsam to exit, replaces
 
 Manual installation skips the archive step. Keep your outgoing DLL outside Mods before replacing it. On each launch, the mod creates missing Updates, Backups and Updater folders and checks FlotsamMod.Installer.exe against its embedded copy. Look for [Update] in Latest.log. An active installer delays the check until its lock clears. Startup repair does not download or install a new mod version.
 
-Check Latest.log for `Mod 0.0.1.16_hotfix-1`.
+Check Latest.log for `Mod 0.0.2.0`.
 
 **Recovery** — Updates started from 0.0.1.11 reuse `UserData/FlotsamMod/Updates/Updater`. The helper is rewritten only when missing or different from the embedded copy. The next download replaces the staged file. Before swapping the live mod, the installer verifies a copy of the outgoing DLL in `UserData/FlotsamMod/Updates/Backups/FlotsamMod-X.Y.Z.A[_hotfix-N].dll`. Identical backups are reused. Different files with the same version receive numbered suffixes. An archive failure stops the swap.
 
@@ -46,6 +46,27 @@ Offline play still works. Network, rate-limit or verification failures are logge
 
 ## Configuration
 
+### Live settings
+
+Hold **Ctrl+Shift** and tap **F8** to open or close the menu. Either side of the keyboard works. Pause first if you want time to stop. The mod suppresses its normal F7 supplies, F8 counter and F9 coasting shortcuts while both modifiers are held or the menu is open. Other software and game bindings remain independent.
+
+**Apply and save** writes the current tab. **Tab defaults** stages the defaults for that tab. Closing drops unsaved edits. **Reload files** replaces all staged edits with both files from disk.
+
+- **Play** controls detection, coasting, steering, the minimap and performance display. Saving this tab persists the current FPS toggle.
+- **Crew** sets starting size and supplies for the next new game. Reopen the crew selector to refresh it. FemaleOnly applies during character generation and loading.
+- **Console** and **Config logs** control future messages by category and setting.
+
+The Play tab previews active towers, radius and diameter. Open Map View once if the game has not supplied the ranges yet. The first active tower uses the game's watchtower radius. Each additional active tower adds ExtraTowerRadius units to detection and fog reveal on the next scouting update. Set it to 0 for vanilla range or choose a whole number through 1000. Larger ranges may increase world generation work. Reducing range does not erase explored water. Detailed island scouting and zoom controls stay unchanged. Zoom out to see the extra area.
+
+| Active towers | Radius using game defaults | Diameter |
+|---|---:|---:|
+| 0 | 375 | 750 |
+| 1 | 750 | 1500 |
+| 2 | 875 | 1750 |
+| 3 | 1000 | 2000 |
+
+The preview uses the loaded world's values, which may differ from these defaults.
+
 On first launch the mod creates `UserData\FlotsamMod.cfg` beside the game's Mods folder, inside UserData.
 
 ```ini
@@ -56,6 +77,7 @@ FreshWaterPerExtraDrifter = 2
 TownViewArrowKeys = true
 CoastSeconds = 2.3
 TownMiniMap = true
+ExtraTowerRadius = 125
 ShowFPS = true
 AdvancedFPS = true
 ```
@@ -66,7 +88,7 @@ Press **F8** to show or hide the counter for this session. ShowFPS sets its star
 
 Compare a stationary town and a moving one at the same speed. Open the drifter list to hide the chart, then close the list to restore it. Compare several seconds each way. Repeat after five minutes. For a second control try TownMiniMap = false with the same save. Look for [Performance] in Latest.log every 15 seconds with the counter enabled.
 
-Edit **`UserData/FlotsamMod.Console.cfg`** separately with the game closed. Under `[ConsoleLogging]`, MainMod and Update default on. TownSteering, TownPhysics, TownEffects, TownheartLiquids, TownheartStorage, MiniMap and Performance default off. Under `[ConsoleLogging.Config]` each gameplay setting has its own switch. For example, FemaleOnly = false here hides its startup line in the console without changing the crew. All setting reports default on.
+Edit **`UserData/FlotsamMod.Console.cfg`** through Console and Config logs or press Reload files after editing. Under `[ConsoleLogging]`, MainMod and Update default on. TownSteering, TownPhysics, TownEffects, TownheartLiquids, TownheartStorage, MiniMap and Performance default off. Under `[ConsoleLogging.Config]` each gameplay setting has its own switch. For example, FemaleOnly = false here hides its startup line in the console without changing the crew. All setting reports default on.
 
 Warnings and errors always use MelonLoader. Muted information is appended directly to MelonLoader/Latest.log using the shared file behavior of MelonLoader 0.7.5. If that fails, the mod warns and uses normal console logging. The loader's separate dated logs may omit muted lines.
 
@@ -76,7 +98,7 @@ The minimap sits above the bottom-right toolbar in normal town view. The gold bo
 
 Explored biomes have different water colors. White lines separate adjacent biome types. Pale fog, the compass and green landmark symbols use the same discovery and heading rules as before. The chart reads the game's fog and never scouts by itself.
 
-Hover over the visible minimap and scroll up for a closer view or down for a wider one. Scroll elsewhere to zoom the main camera. Zero fits the sight radius with a small fog margin. Every town gets −3 through +3. Each finished active watchtower adds one outward step. With two towers the range is −3 through +5. Removing a tower clamps the current step. Loading another world resets zoom to zero. Zoom never clears fog. During a redraw the previous chart remains visible.
+Hover over the visible minimap and scroll up for a closer view or down for a wider one. Scroll elsewhere to zoom the main camera. Zero fits the original sight radius with a small fog margin. Every town gets −3 through +3. Each finished active watchtower adds one outward step. With two towers the range is −3 through +5. Removing a tower clamps the current step. Loading another world resets zoom to zero. Zoom never clears fog. During a redraw the previous chart remains visible.
 
 Hover a resource circle to see the item names and remaining quantities. The letter represents the most plentiful item. A coral rim warns of pollution in at least one item. Pollution is inferred from the item name and salvage or consumption values. This is separate from regional water quality.
 
@@ -89,7 +111,11 @@ Hover a resource circle to see the item names and remaining quantities. The lett
 
 Counts include reserved items still at the site. Empty sites disappear and can reappear when stocked. Overlapping markers share a hover readout. A site directly under the bow can still be inspected by hovering there.
 
-Opening a right-side indicator list hides the entire chart. Close the list to bring it back. The minimap also yields to open panels, overlapping indicator buttons and standard tooltips, map transitions and other gameplay modes. It takes no mouse input. Set `TownMiniMap = false` and restart to disable it independently of steering.
+Opening a right-side indicator list hides the entire chart. Close the list to bring it back. The minimap also yields to open panels, overlapping indicator buttons and standard tooltips, map transitions and other gameplay modes. It takes no mouse input. Set `TownMiniMap = false` in Play to disable it independently of steering.
+
+### Crew at sea
+
+A turquoise flag identifies a fishing boat and a gold cabin identifies a salvage boat. The number is the crew count. Hover for names, roles and straight-line distance from the Townheart in game units. A colored dot marks a boat beyond the chart edge. The markers use current occupants and disappear when a boat docks in town. Swimmers and people ashore are outside this first version.
 
 ### Island journal
 
@@ -109,7 +135,11 @@ The journal follows the visible salvage rows in the island panel. Resources requ
 
 Hover over the island on the minimap or in Map View. The list includes reserved goods still on the island. Tool amounts are the unlock costs, regardless of how many you already carry. Scouting restrictions still apply. The journal uses the last known list after an island unloads. It cannot identify requirements the game does not expose as item costs.
 
-Notes are saved separately in `UserData/FlotsamMod/Islands`. Back up this folder with your saves to keep the visit history. Each community and slot has a separate file, checked against the save timestamp. A missing or mismatched file leaves the badges blank until you revisit. The mod never adds journal data to Flotsam save files.
+Manual saves and autosaves carry the last confirmed journal in a versioned field in the compressed .fs file. FlotsamMod reads it when that save loads, even if the chart was disabled when saving. After a successful save the mod also writes a backup under `UserData/FlotsamMod/Islands`. Keep that folder with your backups. Older builds and unmodded games may drop the field when saving.
+
+Older saves import a matching journal by community, slot type, name and local timestamp rounded down to milliseconds. Keep the original files together until you have loaded and saved again. A missing or mismatched backup on an older save means you may need to revisit sites. Changing time zones can prevent an old backup from matching.
+
+To test, back up both folders, load an older save with known notes, and save to a new slot. Close the game, temporarily move the Islands folder outside UserData, restart and reload the new slot. Check tooltips against the original. Restore the backup folder with the game closed. Check a second community for unrelated markers.
 
 ### Steering in town view
 
@@ -117,7 +147,7 @@ Version 0.0.1.12 preserves wave height while driving. Compare a stationary patch
 
 Back up your save before trying this experimental control. In normal, unpaused town view, hold **↑** to go forward, **↓** to reverse, **←** to turn left or **→** to turn right. You can steer while driving. Release the arrows to coast. Turning without traveling costs no distance. Your camera controls stay the same. Switching views, pausing, losing focus or encountering a movement lock clears town momentum. Return to Map View for tight maneuvers.
 
-Town steering reads the map's movement mode and speed settings, then simulates acceleration and drag while the map body sleeps. It uses the game's energy calculation and checks raft outlines against shorelines. Exact handling and contact with obstacles can differ from Map View. Leaving an interaction area can interrupt work. Set `TownViewArrowKeys = false` and restart to disable town steering.
+Town steering reads the map's movement mode and speed settings, then simulates acceleration and drag while the map body sleeps. It uses the game's energy calculation and checks raft outlines against shorelines. Exact handling and contact with obstacles can differ from Map View. Leaving an interaction area can interrupt work. Set `TownViewArrowKeys = false` in Play to disable town steering.
 
 ### F9 coasting control
 
@@ -143,7 +173,7 @@ Include `Town physics:`, `Town steering:` and `Town effects:` lines from `MelonL
 
 ### Starting crew
 
-For eight drifters, close Flotsam, set `StartingCharacters = 8`, restart and begin a **new game**. Drag the top scrollbar from **Crew 1–3 / 8** to **Crew 6–8 / 8** or use the mouse wheel. Scroll up to move left and down to move right, one drifter at a time. Close the skill list before scrolling the crew.
+For eight drifters, set `StartingCharacters = 8`, apply and begin a **new game**. Drag the top scrollbar from **Crew 1–3 / 8** to **Crew 6–8 / 8** or use the mouse wheel. Scroll up to move left and down to move right, one drifter at a time. Close the skill list before scrolling the crew.
 
 Each drifter keeps their own skill preference and reroll result. Selecting a skill biases the next reroll. Click **Reroll** to apply it. **Confirm Crew** starts with everyone regardless of which three are visible. At the default of three the screen stays unchanged. If the bar is missing with a larger crew, check `MelonLoader/Latest.log` for “Crew browser ready” or a preview error. If setup fails the mod falls back to automatic extras.
 
@@ -153,7 +183,7 @@ Enter a whole number from 3 through 100. The default is 3. Invalid values fall b
 
 ### Starting food and fresh water
 
-Each starting drifter above three adds **two food items and two units of fresh water by default**. Adjust `FoodPerExtraDrifter` and `FreshWaterPerExtraDrifter` independently in `UserData/FlotsamMod.cfg`. Restart after editing. Use whole numbers from 0 to 100. Zero disables just that bonus. Invalid values fall back to 2. The upper limit guards against accidental large item counts. High values can slow startup and overfill storage.
+Each starting drifter above three adds **two food items and two units of fresh water by default**. Adjust `FoodPerExtraDrifter` and `FreshWaterPerExtraDrifter` independently in `UserData/FlotsamMod.cfg`. Press Reload files after editing. Use whole numbers from 0 to 100. Zero disables just that bonus. Invalid values fall back to 2. The upper limit guards against accidental large item counts. High values can slow startup and overfill storage.
 
 For eight drifters, five qualify for bonuses. Rates of 3 food and 1 fresh water add 15 food and 5 fresh water on top of the original supplies. This applies to new games and tutorials. Loading a save or rescuing someone later earns no bonus.
 
@@ -163,7 +193,7 @@ The game saves the actual items. On reload, Epic 1.0.1f10 can log an over-capaci
 
 ### Female-only drifters
 
-Close Flotsam, set `FemaleOnly = false` and restart to use normal character generation. The save folder stays separate either way. Invalid or missing values disable the character patch and produce a warning. Remove the config while the game is closed to regenerate the default.
+Apply `FemaleOnly = false` on the Crew tab to use normal character generation. The save folder stays separate either way. Invalid or missing values disable the character patch and produce a warning. Remove the config while the game is closed to regenerate the default.
 
 The patch covers human drifters created, rerolled or restored through AgentDescriptor, including profiles and forced backgrounds. Generated names, voices and appearance use game systems. Existing and scripted names stay intact. Fixed artwork, story text, animals and characters outside this system are unchanged. Saving a converted crew records the changes. Switching off the option does not undo earlier saves.
 

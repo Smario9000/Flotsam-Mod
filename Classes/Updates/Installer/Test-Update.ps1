@@ -78,7 +78,7 @@ foreach ($mode in 'cancel','install') {
 # Check the shared ordering logic inside the actual embedded helper.
 $parser = [Reflection.Assembly]::Load($buffer.ToArray()).GetType('FlotsamModInstaller.ReleaseId').GetMethod('Parse', [Reflection.BindingFlags]'NonPublic,Static')
 $last = $null
-foreach ($label in '0.0.1.16','0.0.1.16_hotfix-1','0.0.1.16_hotfix-2','0.0.1.16_hotfix-9','0.0.1.16_hotfix-10','0.0.1.17') {
+foreach ($label in '0.0.1.16','0.0.1.16_hotfix-1','0.0.1.16_hotfix-2','0.0.1.16_hotfix-9','0.0.1.16_hotfix-10','0.0.1.17','0.0.2.0','0.0.2.0_hotfix-1','0.0.2.1') {
     $current = $parser.Invoke($null, @($label))
     if ($current.ToString() -ne $label -or ($last -and $current.CompareTo($last) -le 0)) {
         throw "Release ordering failed at $label"

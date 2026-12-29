@@ -51,15 +51,19 @@ namespace FlotsamMod
         // AgentDescriptor.SetPastBackground applies story overrides AFTER the
         // initial roll. SetGender is the last stop before voice and name selection.
         // Change its enum argument, leaving the game's own randomization intact.
+        private static int SelectGender(int original) => Settings.FemaleOnly ? 0 : original;
+
         internal static IEnumerable<CodeInstruction> ChooseFemale(IEnumerable<CodeInstruction> instructions)
         {
-            yield return new CodeInstruction(OpCodes.Ldc_I4_0);
+            yield return new CodeInstruction(OpCodes.Ldarg_1);
+            yield return new CodeInstruction(OpCodes.Call,AccessTools.Method(typeof(Drifters),nameof(SelectGender)));
             yield return new CodeInstruction(OpCodes.Starg_S, (byte)1);
             foreach (var op in instructions) yield return op;
         }
 
         private static void Background(object __instance)
         {
+            if (!Settings.FemaleOnly) return;
             var effect = past.GetValue(__instance);
             if (effect != null && (bool)forced.GetValue(effect) && !female.Equals(backgroundGender.GetValue(effect)))
                 FreshLook(__instance);
@@ -69,7 +73,7 @@ namespace FlotsamMod
         // already female drifter every time the crew comes back aboard.
         private static void Restored(object __result)
         {
-            if (__result == null || female.Equals(gender.GetValue(__result))) return;
+            if (!Settings.FemaleOnly || __result == null || female.Equals(gender.GetValue(__result))) return;
             setGender.Invoke(__result, new[] { female });
             FreshLook(__result);
         }
@@ -78,7 +82,7 @@ namespace FlotsamMod
         // the look. SetVoicePack indexes the female pool using the new gender.
         private static void OlderSave(object __0, object __result)
         {
-            if (__result != null && !female.Equals(oldGender.GetValue(__0))) FreshLook(__result);
+            if (Settings.FemaleOnly && __result != null && !female.Equals(oldGender.GetValue(__0))) FreshLook(__result);
         }
 
         private static void FreshLook(object descriptor)

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><Optimize>false</Optimize></PropertyGroup>
+<ItemGroup>
+<PackageReference Include="HarmonyX" Version="2.16.1"/>
+<Compile Include="../../Classes/Content/PlazaPlacement.cs"/>
+<Compile Include="../../Classes/Content/PlazaSize.cs"/>
+</ItemGroup>
+</Project>

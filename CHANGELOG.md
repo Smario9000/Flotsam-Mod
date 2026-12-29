@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.2.0 — Rectangular Wood Plazas and live settings
+
+- Research Rectangular Wood Plazas above Simple Decorations for 5 Knowledge to unlock ten sizes, from 1×2 to 4×5. Decorations automatically turn to fit and stay on one plaza.
+- Track fishing and salvage crews on the minimap. Island notes now travel with each save and can recover from matching external records.
+- Each active watchtower after the first adds 125 units of detection radius by default. Adjust this and other settings with **Ctrl + Shift + F8**.
+- Main-menu update checks, verified downloads, installer repair and startup confirmation are enabled again.
+
+**Windows Mono, base game.** Back up your saves and configuration first. If you used a development build, close the game and manually replace the DLL in Mods once. Keep only one copy. Future updates can be downloaded from the main menu. Saves with custom plazas may require this version or newer.
+
+[Installation and updates](https://github.com/Smario9000/Flotsam-Mod/blob/v0.0.2.0/GUIDE.md) · [Changelog](https://github.com/Smario9000/Flotsam-Mod/blob/v0.0.2.0/CHANGELOG.md)
+
 ## 0.0.1.16_hotfix-1 — Sailing with the minimap open
 
 Corrected the release tag and DLL metadata for this same hotfix. Install manually once because earlier updaters skip tags with suffixes. The Windows file version stays at `0.0.1.16`. Product version, menu, log, backup names and installer confirmations use `0.0.1.16_hotfix-1`. The updater compares all four parts first, then compares the hotfix number numerically. A subsequent hotfix no longer consumes a feature version.

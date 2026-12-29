@@ -1,20 +1,24 @@
-# FlotsamMod
+# FlotsamMod 0.0.2.0
 
-**0.0.1.16_hotfix-1 · Windows preview** for Flotsam by Pajama Llama Games.
+[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.2.0/FlotsamMod.dll) · [Guide](GUIDE.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
-**Install this correction manually once.** Older updaters only recognize numeric tags. Close Flotsam, keep a backup of your old DLL outside Mods, and replace `Mods/FlotsamMod.dll`. The corrected updater understands hotfix tags on future releases.
 
-[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.1.16_hotfix-1/FlotsamMod.dll) · [Installation and settings](GUIDE.md) · [Changelog](CHANGELOG.md) · [All releases](https://github.com/Smario9000/Flotsam-Mod/releases)
+- Research Rectangular Wood Plazas above Simple Decorations for 5 Knowledge to unlock ten sizes, from 1×2 to 4×5. Decorations automatically turn to fit and stay on one plaza.
+- Track fishing and salvage crews on the minimap. Island notes now travel with each save and can recover from matching external records.
+- Each active watchtower after the first adds 125 units of detection radius by default. Adjust this and other settings with **Ctrl + Shift + F8**.
+- Main-menu update checks, verified downloads, installer repair and startup confirmation are enabled again.
 
-**0.0.1.16_hotfix-1** spreads moving chart redraws across frames and holds the propeller at its last angle when stopped. Scroll over the minimap from −3 (close) to +3 (wide) with one extra outward step per finished active tower. Use F8 to compare frame times while sailing.
+**Windows Mono, base game.** Back up your saves and configuration first. If you used a development build, close the game and manually replace the DLL in Mods once. Keep only one copy. Future updates can be downloaded from the main menu. Saves with custom plazas may require this version or newer.
 
-The mod adds configurable starting crews, food and fresh water, separate mod saves, town steering and a compass minimap. Press **F9** in town to try different coasting times. New configurations start at 2.3 seconds. Press **F7** once in normal Town View for 10 food and 10 fresh water, even over capacity. Select an accessible island within boat range to record its remaining items and required tools. Hover over it on either map to review your notes. Blue means inspected, yellow means partly salvaged, orange indicates a tool requirement and a green check marks completion. Keep a copy of your current DLL outside Mods before manual installation. In-game verification is pending.
+This build embeds island notes in each save and imports matching external notes at millisecond precision. See the [journal guide](GUIDE.md#island-journal) for backup and reload checks.
+
+The mod adds configurable starting crews, food and fresh water, separate mod saves, town steering and a compass minimap. Press **F9** in town to try different coasting times. New configurations start at 2.3 seconds. Press **F7** once in normal Town View for 10 food and 10 fresh water, even over capacity. Select an accessible island within boat range to record its remaining items and required tools. Hover over it on either map to review your notes. Blue means inspected, yellow means partly salvaged, orange indicates a tool requirement and a green check marks completion. Keep a copy of your current DLL outside Mods before manual installation.
 
 ## Install
 
 1. Back up your saves. Follow the [Windows guide](GUIDE.md#install-on-windows) to install MelonLoader for the Mono build.
 2. Close the game and put one copy of `FlotsamMod.dll` in `Flotsam/Mods`. Remove previous copies.
-3. Start through Epic. Check `MelonLoader/Latest.log` for `Mod 0.0.1.16_hotfix-1`. Edit `UserData/FlotsamMod.cfg` while the game is closed. Mod saves live in `UserData/FlotsamMod/Saves`.
+3. Start through Epic. Check `MelonLoader/Latest.log` for `Mod 0.0.2.0`. Press **Ctrl+Shift+F8** for [live settings](GUIDE.md#live-settings). Mod saves live in `UserData/FlotsamMod/Saves`.
 
 ## Compatibility
 
@@ -34,4 +38,5 @@ Keep each new class in its feature folder under `Classes/`. Create a folder for 
 | Core | Startup and shared settings |
 | Diagnostics | Console filters and frame counter |
 | Saves | Save routing and migration |
+| Content | Plaza registration, decoration placement and item catalog |
 | Updates | Release checks, downloads and Windows installer |

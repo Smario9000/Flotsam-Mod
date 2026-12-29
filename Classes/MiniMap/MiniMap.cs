@@ -28,6 +28,8 @@ namespace FlotsamMod
         internal static void Install(Assembly game, Action<string> logger)
         {
             warn = logger;
+            try { crew = new AwayCrew(game); }
+            catch (Exception e) { warn("Crew markers unavailable. "+e.Message); }
             manager = game.GetType("GameManager", true);
             ui = game.GetType("UIManager", true);
             loading = game.GetType("LoadingScreen", true);
@@ -41,8 +43,6 @@ namespace FlotsamMod
             new HarmonyLib.Harmony("Smario9000.FlotsamMod.Map").Patch(
                 AccessTools.DeclaredMethod(game.GetType("DrifterOverview", true), "Awake"),
                 postfix: new HarmonyMethod(typeof(MiniMap), nameof(OverviewReady)));
-            try { IslandJournal.Install(game,logger); }
-            catch (Exception e) { warn("Island journal unavailable. "+e.GetBaseException()); }
             var hooks=new HarmonyLib.Harmony("Smario9000.FlotsamMod.ChartInput");
             try
             {
@@ -104,7 +104,7 @@ namespace FlotsamMod
         // Swallow it even at a limit so the town camera never takes over there.
         private static void Wheel(ref float __0)
         {
-            if (!visible || !Application.isFocused) return;
+            if (!Settings.TownMiniMap || DebugMenu.Open || !visible || !Application.isFocused) return;
             float delta=Input.mouseScrollDelta.y;
             if (delta==0) return;
             var mouse=Input.mousePosition;
@@ -195,6 +195,7 @@ namespace FlotsamMod
 
         internal static void Draw()
         {
+            if (!Settings.TownMiniMap || DebugMenu.Open) { visible=false; work=null; return; }
             if (!ready || Event.current.type != EventType.Repaint || Time.unscaledTime < retry) return;
             try
             {
@@ -250,6 +251,19 @@ namespace FlotsamMod
 
         private static IEnumerator Refresh(object map, object world)
         {
+            if (crew!=null)
+            {
+                try { crew.Refresh(chart.Units, Alive, BoatPosition); }
+                catch (Exception e)
+                {
+                    crew.Pins.Clear();
+                    if (Time.unscaledTime>=crewWarning)
+                    {
+                        crewWarning=Time.unscaledTime+30;
+                        warn("Crew markers skipped. "+e.GetBaseException().Message);
+                    }
+                }
+            }
             var center = (Vector3)Get(world,"TownheartWorldPosition");
             var forward = (Quaternion)Get(world,"TownheartRotation") * Vector3.forward;
             bool scan = Math.Abs(center.x-lastScanX)>90 || Math.Abs(center.z-lastScanZ)>90 ||
@@ -389,6 +403,15 @@ namespace FlotsamMod
                 if (distance<=nearest) { nearest=distance; islandText=marker.Island.Text; }
             }
             if (islandText!=null) details=details==null ? islandText : islandText+"\n\n"+details;
+            string riders=null;
+            if (crew!=null) foreach (var pin in crew.Pins)
+            {
+                float xBoat=Chart.CX+pin.X, yBoat=Chart.CY+pin.Y;
+                DrawBoat(area,s,xBoat,yBoat,pin);
+                if (Math.Abs(mx-xBoat)<=12 && Math.Abs(my-yBoat)<=13)
+                    riders=(riders==null ? "" : riders+"\n\n")+pin.Description;
+            }
+            if (riders!=null) details=riders+(details==null ? "" : "\n\n"+details);
             if (details!=null) Tooltip(details,mouse,s,area.x);
             float x=shownNorthX, y=shownNorthY;
             for (int i=0;i<4;i++)
@@ -399,6 +422,45 @@ namespace FlotsamMod
             Text(area,s,71,273,"Landmark",14,false);
             Text(area,s,160,273,shownHeading,17,false);
             Text(area,s,273,273,zoomLabel,13,false);
+        }
+
+        private static AwayCrew crew;
+        private static float crewWarning;
+        private static bool Alive(object value) => value is UnityEngine.Object o && o;
+        private static float[] BoatPosition(object value)
+        {
+            var p=((Component)value).transform.position;
+            return new[]{p.x,p.z};
+        }
+
+        private static void DrawBoat(Rect area,float scale,float x,float y,AwayCrew.Pin pin)
+        {
+            var previous=GUI.color;
+            var ink=new Color(.06f,.11f,.2f);
+            var fill=pin.Fishing ? new Color(.36f,1,.86f) : new Color(1,.76f,.32f);
+            void Block(float dx,float dy,float w,float h,Color c)
+            {
+                GUI.color=c;
+                GUI.DrawTexture(new Rect(area.x+(x+dx)*scale,area.y+(y+dy)*scale,
+                    w*scale,h*scale),Texture2D.whiteTexture);
+            }
+            Block(-11,-8,22,14,ink);
+            Block(-8,6,16,2,ink);
+            Block(-7,6,14,1.5f,fill);
+            if (pin.Fishing)
+            {
+                Block(-8,-13,2,6,ink);
+                Block(-6,-12,6,3,fill);
+            }
+            else
+            {
+                Block(-8,-12,16,4,ink);
+                Block(-6,-11,12,3,fill);
+            }
+            if (pin.Edge)
+                Block(pin.X*.117f-2,pin.Y*.117f-2,4,4,fill);
+            GUI.color=previous;
+            Text(area,scale,x,y-1,pin.Count.ToString(),12,false);
         }
 
         private static GUIStyle tipStyle;

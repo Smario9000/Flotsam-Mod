@@ -33,7 +33,7 @@ namespace FlotsamMod
 
         private static void SuppliesKey(object __instance)
         {
-            if (!Input.GetKeyDown(KeyCode.F7) || !Application.isFocused || CoastPanel.Typing) return;
+            if (DebugMenu.BlockPlain || !Input.GetKeyDown(KeyCode.F7) || !Application.isFocused || CoastPanel.Typing) return;
             try
             {
                 var game = __instance.GetType().Assembly;
@@ -305,7 +305,7 @@ namespace FlotsamMod
             if (failed) return;
             try
             {
-                if (CoastPanel.Typing || !Application.isFocused || Time.timeScale <= 0) { Stop(); return; }
+                if (!Settings.TownViewArrowKeys || DebugMenu.Open || CoastPanel.Typing || !Application.isFocused || Time.timeScale <= 0) { Stop(); return; }
                 int drive = Axis(Input.GetKey(KeyCode.UpArrow), Input.GetKey(KeyCode.DownArrow));
                 int turn = Axis(Input.GetKey(KeyCode.RightArrow), Input.GetKey(KeyCode.LeftArrow));
                 if (drive == 0 && turn == 0 && !helm.Moving) { Stop(); return; }

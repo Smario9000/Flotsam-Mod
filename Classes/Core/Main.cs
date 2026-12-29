@@ -8,7 +8,7 @@ using MelonLoader;
 using MelonLoader.InternalUtils;
 using MelonLoader.Utils;
 
-[assembly: MelonInfo(typeof(FlotsamMod.Main), "FlotsamMod", "0.0.1",
+[assembly: MelonInfo(typeof(FlotsamMod.Main), "FlotsamMod", "0.0.2.0",
     "Smario9000", "https://github.com/Smario9000/Flotsam-Mod/releases")]
 [assembly: MelonGame("Pajama Llama Games", "Flotsam")]
 
@@ -20,15 +20,37 @@ namespace FlotsamMod
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion;
         public override void OnLateUpdate() => TownEffects.ApplySpin();
 
+        private Assembly catalogGame;
+        private float nextCatalogCheck;
+        private int attempts;
+
+        private void CheckCatalog()
+        {
+            if (catalogGame==null || UnityEngine.Time.unscaledTime<nextCatalogCheck) return;
+            nextCatalogCheck=UnityEngine.Time.unscaledTime+2;
+            try
+            {
+                var catalog=ItemCatalog.Read(catalogGame);
+                if (catalog==null && ++attempts<60) return;
+                if (catalog==null) LoggerInstance.Warning("Item catalog not ready within two minutes.");
+                else LoggerInstance.Msg("Item catalog • "+catalog.Count+" distinct IDs, "+
+                    catalog.RepeatedIds+" repeated entries, "+catalog.Missing+" missing definitions.");
+            }
+            catch (Exception e) { LoggerInstance.Warning("Item catalog check skipped. "+e.GetBaseException().Message); }
+            catalogGame=null;
+        }
+
         public override void OnUpdate()
         {
-            StartingSupplies.CheckStorage();
+            DebugMenu.Tick();
             Updater.Tick();
+            CheckCatalog();
+            StartingSupplies.CheckStorage();
             Meter.Tick();
             CoastPanel.Tick();
         }
 
-        public override void OnGUI() { CrewBrowser.Draw(); Updater.Draw(); MiniMap.Draw(); Meter.Draw(); CoastPanel.Draw(); }
+        public override void OnGUI() { CrewBrowser.Draw(); Updater.Draw(); MiniMap.Draw(); Meter.Draw(); CoastPanel.Draw(); DebugMenu.Draw(); }
 
         public override void OnInitializeMelon()
         {
@@ -42,28 +64,38 @@ namespace FlotsamMod
                 string data = MelonEnvironment.UserDataDirectory;
                 bool female = Settings.Read(data);
                 var game = Assembly.Load("Assembly-CSharp");
+                catalogGame=game;
+                try { PlazaContent.Install(game,message => LoggerInstance.Msg(message)); }
+                catch(Exception e) { LoggerInstance.Warning("Plaza setup unavailable. "+e); }
                 // Install before the profile enumerates saves. A partial redirect
                 // could make a community visible in one place and save it elsewhere.
                 Saves.Install(game, data);
                 ConsoleInfo.Info("MainMod","Save folder = " + Saves.Root);
-                if (female) Drifters.Install(game);
+                try { Drifters.Install(game); }
+                catch(Exception e) { LoggerInstance.Warning("Drifter controls unavailable. "+e.Message); }
                 ConsoleInfo.Config("FemaleOnly",female);
                 StartingSupplies.Log = message => ConsoleInfo.Info("MainMod",message);
                 StartingSupplies.Warning = message => LoggerInstance.Warning(message);
                 StartingSupplies.Install(game);
                 try { TownSteering.InstallSupplies(game); }
                 catch (Exception e) { LoggerInstance.Warning("F7 unavailable. " + e.Message); }
-                StartingCrew.Install(game);
+                try { StartingCrew.Install(game); }
+                catch(Exception e) { LoggerInstance.Warning("Starting crew unavailable. "+e.Message); }
+                try { TowerDetection.Install(game); }
+                catch(Exception e) { LoggerInstance.Warning("Tower bonus unavailable. "+e); }
+                DebugMenu.Initialize(data);
                 ConsoleInfo.Config("TownViewArrowKeys",Settings.TownViewArrowKeys);
                 ConsoleInfo.Config("CoastSeconds",CoastPanel.Seconds);
-                if (Settings.TownViewArrowKeys)
                 {
                     try { TownSteering.Install(game, message => LoggerInstance.Warning(message)); }
                     catch (Exception e) { LoggerInstance.Warning("Town steering unavailable. " + e); }
                 }
                 ConsoleInfo.Config("StartingCharacters",Settings.StartingCharacters);
                 ConsoleInfo.Config("TownMiniMap",Settings.TownMiniMap);
-                if (Settings.TownMiniMap)
+                ConsoleInfo.Config("ExtraTowerRadius",Settings.TowerBonus);
+                // Preserve chart history when a player saves with the overlay disabled.
+                try { IslandJournal.Install(game, message => LoggerInstance.Warning(message)); }
+                catch (Exception e) { LoggerInstance.Warning("Island journal unavailable. "+e.GetBaseException()); }
                 {
                     try { MiniMap.Install(game, message => LoggerInstance.Warning(message)); }
                     catch (Exception e) { LoggerInstance.Warning("Minimap unavailable. " + e); }

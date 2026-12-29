@@ -22,7 +22,7 @@ namespace FlotsamMod
         internal static void Tick()
         {
             if (!Settings.TownViewArrowKeys || !Application.isFocused) { Open = false; return; }
-            if (!Input.GetKeyDown(KeyCode.F9)) return;
+            if (DebugMenu.BlockPlain || !Input.GetKeyDown(KeyCode.F9)) return;
             Open = !Open;
             Editing = false;
             edit = Seconds.ToString(Culture);

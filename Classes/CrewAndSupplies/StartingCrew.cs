@@ -18,7 +18,6 @@ namespace FlotsamMod
 
         internal static void Install(Assembly game)
         {
-            if (Settings.StartingCharacters == 3) return;
             var descriptor = game.GetType("AgentDescriptor", true);
             manager = game.GetType("GameManager", true).GetField("AgentManager");
             create = descriptor.GetMethod("CreateInstance", Type.EmptyTypes);
@@ -77,7 +76,7 @@ namespace FlotsamMod
             object agents = manager.GetValue(null);
             var roster = CrewBrowser.TakeRoster();
             for (int i = selected; i < Settings.StartingCharacters; i++)
-                spawn.Invoke(agents, new[] { roster?[i] ?? create.Invoke(null, null) });
+                spawn.Invoke(agents, new[] { roster!=null && i<roster.Length ? roster[i] : create.Invoke(null,null) });
             StartingSupplies.Grant(manager.DeclaringType.Assembly);
         }
 
@@ -95,7 +94,7 @@ namespace FlotsamMod
                     || field.DeclaringType.Name != "StartingScenarioProperties" || field.Name != "Inhabitants") continue;
                 reads++;
                 yield return new CodeInstruction(OpCodes.Pop);
-                yield return new CodeInstruction(OpCodes.Ldc_I4, Settings.StartingCharacters);
+                yield return new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Settings),nameof(Settings.StartingCharacters)));
             }
             if (reads != 1) throw new InvalidOperationException("Tutorial starting count changed");
         }

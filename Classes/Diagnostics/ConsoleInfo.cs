@@ -12,6 +12,8 @@ namespace FlotsamMod
         private static Action<string> print;
         private static string latest;
         private static bool warned;
+        internal static Dictionary<string,bool> Snapshot() => new Dictionary<string,bool>(flags,StringComparer.OrdinalIgnoreCase);
+        internal static void Reload(string data) => Init(data,print);
         internal static void Init(string data, Action<string> output)
         {
             print = output;
@@ -21,7 +23,7 @@ namespace FlotsamMod
                 Directory.CreateDirectory(data);
                 var file = Path.Combine(data,"FlotsamMod.Console.cfg");
                 if (!File.Exists(file)) File.WriteAllText(file,
-@"# Only controls console information. Restart after editing.
+@"# Only controls console information. Ctrl+Shift+F8 opens live settings.
 # Warnings and errors always appear. Latest.log keeps all info.
 [ConsoleLogging]
 MainMod = true
@@ -42,9 +44,15 @@ FreshWaterPerExtraDrifter = true
 TownViewArrowKeys = true
 CoastSeconds = true
 TownMiniMap = true
+ExtraTowerRadius = true
 ShowFPS = true
 AdvancedFPS = true
 ");
+                var existing = File.ReadAllText(file);
+                const string section = "[ConsoleLogging.Config]";
+                int pos = existing.IndexOf(section,StringComparison.OrdinalIgnoreCase);
+                if (pos >= 0 && !System.Text.RegularExpressions.Regex.IsMatch(existing, @"(?im)^\s*ExtraTowerRadius\s*="))
+                    File.WriteAllText(file,existing.Insert(pos+section.Length,Environment.NewLine+"ExtraTowerRadius = true"+Environment.NewLine));
                 flags.Clear();
                 string prefix = "";
                 foreach (var line in File.ReadLines(file))

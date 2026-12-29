@@ -25,8 +25,8 @@ namespace FlotsamMod
         private static PropertyInfo categoriesProperty;
         private static Action<string> warn;
         private static DateTime retry;
-        private static string[] pending;
-        private static object pendingRun;
+        private static volatile string[] pending;
+        private static object pendingSave;
         private static object P(object o,string key) => AccessTools.Property(o.GetType(),key).GetValue(o);
         private static object F(object o,string key) => AccessTools.Field(o.GetType(),key).GetValue(o);
         private static object Invoke(object o,string name,params object[] args) =>
@@ -64,13 +64,15 @@ namespace FlotsamMod
                 Hook("LandmarkSpawner","Despawn",nameof(Leaving),true);
                 Hook("PlayerRun","OnGameStart",nameof(Load));
                 Hook("PlayerRun","OnGameEnd",nameof(End));
-                Hook("PlayerRun","Save",nameof(Queued),false,new[]{game.GetType("PajamaLlama.Persistence.SaveInfo",true)});
+                Hook("PajamaLlama.Flotsam.FlotsamSaveTask","OnQueued",nameof(Queued),true);
                 Hook("PlayerRun","OnSaveTaskCompleted",nameof(Saved));
                 Hook("WorldMapLandmark","OnMouseEnter",nameof(Enter));
                 Hook("WorldMapLandmark","OnMouseExit",nameof(Exit));
                 Hook("WorldMapLandmark","OnDisable",nameof(Exit));
             }
             catch { h.UnpatchSelf(); throw; }
+            try { Hook("PajamaLlama.Flotsam.FlotsamSaveTask","GetData",nameof(Embed)); }
+            catch (Exception e) { warn("Using external island journal only. "+e.GetBaseException().Message); }
         }
 
         private static IEnumerable Spawners()
@@ -260,7 +262,7 @@ namespace FlotsamMod
             return null;
         }
 
-        // Separate per-run, per-slot snapshots. Keep the save format untouched.
+        // Retain the existing per-community, per-slot backup and import old saves.
         private static string FileName(object run,object save)
         {
             // PlayerRunPersistentData in this build can leave Id at Guid.Empty.
@@ -275,7 +277,7 @@ namespace FlotsamMod
 
         private static void End()
         {
-            notes.Clear(); hitFrame=-1; hovered=null; pending=null; pendingRun=null;
+            notes.Clear(); hitFrame=-1; hovered=null; pending=null; pendingSave=null;
         }
         private static void Load(object __instance)
         {
@@ -284,50 +286,81 @@ namespace FlotsamMod
             {
                 var save=P(__instance,"LoadedSave");
                 if (save==null) return;
-                var path=FileName(__instance,save);
-                if (!File.Exists(path)) return;
-                var rows=File.ReadAllLines(path);
-                if (rows.Length==0 || rows[0]!=Stamp(save)) return;
-                foreach (var line in rows)
+                string stamp=Stamp(save);
+                try
                 {
-                    string[] parts=line.Split('|');
-                    if (parts.Length==3 && int.TryParse(parts[1],out int n) && n>=0 && n<=3)
-                        notes[parts[0]]=new Note{State=(Status)n,Text=Encoding.UTF8.GetString(Convert.FromBase64String(parts[2]))};
+                    var file=(string)P(save,"Path");
+                    if (File.Exists(file))
+                        using (var stream=File.OpenRead(file))
+                            if (Restore(JournalSave.Read(stream),stamp,true)) return;
                 }
+                catch (Exception e) { Report(e); }
+                var path=FileName(__instance,save);
+                if (File.Exists(path)) Restore(File.ReadAllLines(path),stamp,false);
             }
             catch (Exception e) { Report(e); }
         }
-        private static void Queued(object __instance,object __0)
+
+        private static bool Restore(string[] rows,string stamp,bool embedded)
+        {
+            var entries=JournalSave.Decode(rows,stamp,embedded);
+            if (entries==null) return false;
+            foreach (var entry in entries)
+                notes.Add(entry.Key,new Note{State=(Status)entry.State,Text=entry.Text});
+            return true;
+        }
+
+        // The game's single save task calls OnQueued only for accepted saves.
+        // Snapshot on the main thread before the worker serializes the world.
+        private static void Queued(object __instance)
+        {
+            pending=null;
+            pendingSave=null;
+            try
+            {
+                var save=P(__instance,"SaveInfo");
+                if (notes.Count>0) foreach (var spawner in Spawners()) Lookup(spawner);
+                var rows=new List<string>{Stamp(save)};
+                foreach (var pair in notes)
+                    rows.Add(pair.Key+"|"+(int)pair.Value.State+"|"+Convert.ToBase64String(Encoding.UTF8.GetBytes(pair.Value.Text)));
+                pendingSave=save;
+                pending=rows.ToArray();
+            }
+            catch (Exception e) { Report(e); }
+        }
+
+        private static void Embed(object __instance,ref byte[] __result)
         {
             try
             {
-                if (!ReferenceEquals(F(__instance,"_saveToSave"),__0)) return;
-                pending=null;
-                if (notes.Count>0) foreach (var spawner in Spawners()) Lookup(spawner);
-                var rows=new List<string>{""};
-                foreach (var pair in notes)
-                    rows.Add(pair.Key+"|"+(int)pair.Value.State+"|"+Convert.ToBase64String(Encoding.UTF8.GetBytes(pair.Value.Text)));
-                pending=rows.ToArray();
-                pendingRun=__instance;
+                var rows=pending;
+                if (rows==null || !ReferenceEquals(pendingSave,P(__instance,"SaveInfo"))) return;
+                // Assign only after compression succeeds. The game still owns
+                // save size, file writing, cloud routing and success reporting.
+                __result=JournalSave.Embed(__result,rows);
             }
             catch (Exception e) { Report(e); }
         }
+
         private static void Saved(object __instance,object __0)
         {
-            if (pending==null || !ReferenceEquals(__instance,pendingRun)) return;
+            var rows=pending;
+            if (rows==null) return;
             try
             {
                 var task=P(__0,"SaveTask");
+                if (!ReferenceEquals(pendingSave,P(task,"SaveInfo"))) return;
+                var save=pendingSave;
+                pending=null;
+                pendingSave=null;
                 if (!(bool)P(task,"Success")) return;
-                var path=FileName(__instance,P(task,"SaveInfo"));
+                var path=FileName(__instance,save);
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
-                pending[0]=Stamp(P(task,"SaveInfo"));
-                File.WriteAllLines(path+".new",pending);
+                File.WriteAllLines(path+".new",rows);
                 if (File.Exists(path)) File.Replace(path+".new",path,null);
                 else File.Move(path+".new",path);
             }
             catch (Exception e) { Report(e); }
-            finally { pending=null; pendingRun=null; }
         }
     }
 }
