@@ -71,6 +71,8 @@ namespace FlotsamMod
                 // Install before the profile enumerates saves. A partial redirect
                 // could make a community visible in one place and save it elsewhere.
                 Saves.Install(game, data);
+                try { AutoHistory.Install(game,Saves.Root,message=>LoggerInstance.Warning(message)); }
+                catch(Exception e) { LoggerInstance.Warning("Autosave protection incomplete. "+e); }
                 ConsoleInfo.Info("MainMod","Save folder = " + Saves.Root);
                 try { Drifters.Install(game); }
                 catch(Exception e) { LoggerInstance.Warning("Drifter controls unavailable. "+e.Message); }

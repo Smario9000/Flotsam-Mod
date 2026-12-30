@@ -30,7 +30,7 @@ static class GameApi
         Verify("ScenarioBase","get_Restored",narrative);
         Verify("ScenarioTriggerableBase","_conditions get_WasTriggered get_IsRetriggerable Reset",narrative);
         Verify("TriggerableScoutTowerReveal","_prePanDialogue _postPanDialogue",narrative);
-        Verify("IWorldRegion","TryReturnScoutingLandmark get_Flags","PajamaLlama.Flotsam.World");
+        Verify("IWorldRegion","TryReturnScoutingLandmark get_Flags get_WorldTile","PajamaLlama.Flotsam.World");
         Verify("GameManager","StoryManager PersistenceManager WorldManager WorldMapManager UIManager RadioMessagesManager");
         Verify("StoryManager","_scenarioInstance _activeQuests _pendingQuests _pendingDistressSignals _activeDistressSignalQuests _completedQuests _failedQuests _restartedQuests");
         Verify("WorldMapManager","WorldMap");
@@ -39,7 +39,7 @@ static class GameApi
         Verify("RevealSpawnerEvent","get_OpenMapIfInactive");
         Verify("WorldManager","get_World _region");
         Verify("World","get_TownheartMapPosition");
-        Verify("World","get_FirstTileOffsetX");
+        Verify("World","get_FirstTileOffsetX get_TownheartWorldPosition get_Tiles");
         Verify("WorldTile","get_Index get_Offset");
         Verify("LandmarkSpawner","get_WorldTile get_TilePosition get_WorldPosition");
         Verify("LandmarkSpawner","get_ScoutingState");
@@ -60,6 +60,10 @@ static class GameApi
         Verify("WorldMap","UpdateScouting _watchFOWRange _defaultFOWRange ReturnTileSpawningRange");
         Verify("WorldMapManager","ReturnTileSpawningRange");
         Verify("WatchTower","IsEnabled _instances");
+        Verify("PlayerRun","OnAutosave PruneAutoSaves Save OnGameStart OnSaveTaskCompleted _autosavePath");
+        Verify("GameplayPlayerData","AutosaveLimit");
+        Verify("AsyncSaveEvent","get_SaveTask");
+        Verify("SaveInfo","get_Type get_Path","PajamaLlama.Persistence");
         Verify("GameManager","InitializeReferences PersistenceManager get_Settings");
         Verify("GameSettings","BuildableSettings TechTree");
         Verify("BuildableSettings","_buildables");

@@ -48,8 +48,9 @@ class DecorationProperties : PlaceableProperties
 class Program
 {
     static void Check(bool ok) { if(!ok) throw new Exception("Placement regression"); }
-    static void Main()
+    static void Main(string[] args)
     {
+        AutosaveTests.Run(args);
         var h=new HarmonyLib.Harmony("test.plazas");
         var asset=new object();
         PlazaPlacement.Install(h,Assembly.GetExecutingAssembly(),a=>a==asset);

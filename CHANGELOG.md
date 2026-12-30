@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.2.3 — Daily autosave history (testing)
+
+Keeps daily autosaves in the Load menu and stores additional local copies for replayed days.
+
+- While this version is active, the two automatic cleanup routines ignore the autosave count limit. Manual deletion still works.
+- Opening a town archives its existing autosaves. Successful new autosaves and previous versions of a replayed day are copied into `UserData/FlotsamMod/AutosaveHistory/<community>/`. Identical copies of the same file are deduplicated. Backups have no automatic cleanup. Monitor free disk space.
+- Ctrl + Shift + F8 → Story now shows local town coordinates, map origin, global X and retained tile indices. The update leaves world positions and tile removal rules unchanged.
+
+Back up your saves before testing. Deleted files cannot be recreated. [Restore instructions](https://github.com/Smario9000/Flotsam-Mod/blob/v0.0.2.3/GUIDE.md#autosave-history). Windows Mono preview. Simulated tests passed. In-game verification pending.
+
 ## 0.0.2.2 — Minimap island history (testing)
 
 Fixes minimap history disappearing when the game shifts the map origin after travel and reload.

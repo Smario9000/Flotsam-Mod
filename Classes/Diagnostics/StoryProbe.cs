@@ -123,8 +123,18 @@ namespace FlotsamMod
                 bool enabled=(bool)Read(map,"isActiveAndEnabled");
                 bool busy=(bool)Read(Read(map,"Townheart"),"IsMoving") || (bool)Read(map,"_isChangingState") || Read(map,"_revealLandmarkEvent")!=null ||
                     (int)Read(Read(map,"_movementBlockers"),"Count")!=0;
-                Lines.Add("Map "+Read(Read(wm,"World"),"TownheartMapPosition")+" • open "+enabled+" • busy "+busy);
+                Lines.Add("Map open "+enabled+" • busy "+busy);
+                Section("Position",()=>{
+                    var world=Read(wm,"World");
+                    var town=Read(world,"TownheartWorldPosition");
+                    double x=Convert.ToDouble(Read(town,"x")), z=Convert.ToDouble(Read(town,"z"));
+                    double origin=Convert.ToDouble(Read(world,"FirstTileOffsetX"));
+                    Lines.Add($"Town local X {x:F2} • Z {z:F2}");
+                    Lines.Add($"Origin X {origin:F2} • global X {origin+x:F2}");
+                    Lines.Add("Retained tiles "+string.Join(", ",Items(Read(world,"Tiles")).Select(t=>Read(t,"Index").ToString())));
+                });
                 var region=Read(wm,"_region");
+                if(region!=null) Section("Current tile",()=>Lines.Add("Current tile "+Read(Read(region,"WorldTile"),"Index")));
                 var args=new object[1];
                 bool found=(bool)T("PajamaLlama.Flotsam.World.IWorldRegion").GetMethod("TryReturnScoutingLandmark").Invoke(region,args);
                 Lines.Add("Region "+Read(region,"Flags")+" • scouting landmark "+(found?Read(args[0],"ScoutingState").ToString():"none"));

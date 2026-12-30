@@ -1,12 +1,12 @@
 # Flotsam Mod
 
-**0.0.2.0 · Windows Mono** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
+**0.0.2.3 · Windows Mono** for Flotsam by Pajama Llama Games. Choose your starting crew size. Female-only drifters are enabled by default. Modded communities have a separate save folder.
 
 For manual installs including upgrades from dev.5, close Flotsam, back up your saves and Islands folder, keep the old DLL outside Mods, and replace `Mods/FlotsamMod.dll`.
 
-[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.2.0/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
+[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.2.3/FlotsamMod.dll) · [Changelog](CHANGELOG.md)
 
-**Remove the old DLL before installing this one.** Windows **Properties → Details** shows file version `0.0.2.0` and product version `0.0.2.0`. Keep the existing config and mod save folder. Back up your saves before testing.
+**Remove the old DLL before installing this one.** Windows **Properties → Details** shows file version `0.0.2.3` and product version `0.0.2.0`. Keep the existing config and mod save folder. Back up your saves before testing.
 
 **Base game only. The maintainer does not own the DLC.** DLC content and compatibility have not been tested.
 
@@ -206,3 +206,11 @@ The mod starts with a separate, empty library. Manual saves go under `UserData\F
 - For a first test, create a disposable community, reroll a drifter, save, wait for an autosave, restart and load both saves. Check the crew's portraits and voices.
 
 For a bug report, include the storefront, game and mod versions, loader version, steps to reproduce, expected and actual behavior, and relevant log lines. Remove personal paths and identifiers. Keep game files out of issues and commits.
+
+## Autosave history
+
+Version 0.0.2.3 keeps daily autosaves in the Load menu regardless of the game's count limit. The game still owns save timing. Loading a community copies existing autosaves into `UserData/FlotsamMod/AutosaveHistory/<community>/`. The mod also archives successful autosaves and preserves a previous copy before replaying the same day. A filename suffix identifies file contents. Unchanged copies are reused. The archive is local and has no automatic cleanup. More files use disk space and may increase load times. Older mod versions may resume pruning the active folder.
+
+To restore an archived day, close Flotsam. Back up the community folder. Copy the desired archived file into `UserData/FlotsamMod/Saves/<community>/Autosaves/` using its original name, for example `Autosave Day 74.fs`. If that name exists, move the current file to a separate safe location first. Retain the archive copy. Restart and select that day from Load.
+
+Check MelonLoader/Latest.log for backup warnings. If the old file cannot be backed up before an overwrite, the mod skips the overwrite. Make a separate manual save and check free space, folder permissions and any file locks.

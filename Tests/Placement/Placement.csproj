@@ -4,5 +4,6 @@
 <PackageReference Include="HarmonyX" Version="2.16.1"/>
 <Compile Include="../../Classes/Content/PlazaPlacement.cs"/>
 <Compile Include="../../Classes/Content/PlazaSize.cs"/>
+<Compile Include="../../Classes/Saves/AutoHistory.cs"/>
 </ItemGroup>
 </Project>
