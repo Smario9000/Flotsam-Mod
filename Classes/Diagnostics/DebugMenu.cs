@@ -11,7 +11,7 @@ namespace FlotsamMod
         static string data, message="", bonus, coast, crew, food, water;
         static bool map, steering, fps, advanced, female;
         static Dictionary<string,bool> flags;
-        static readonly string[] pages={"Play","Crew","Console","Config logs"};
+        static readonly string[] pages={"Play","Crew","Console","Config logs","Story"};
         static int page;
         static readonly CultureInfo culture=CultureInfo.InvariantCulture;
         internal static bool Open { get; private set; }
@@ -23,6 +23,7 @@ namespace FlotsamMod
         internal static void Tick()
         {
             if(data==null || !Application.isFocused) return;
+            StoryPanel.Tick(Open && page==4);
             if(Ctrl && Shift && Input.GetKeyDown(KeyCode.F8))
             {
                 Open=!Open;
@@ -105,7 +106,9 @@ namespace FlotsamMod
         {
             if(GUI.Button(new Rect(448,6,60,23),"Close")) { Open=false; GUI.FocusControl(null); }
             int tab=GUI.Toolbar(new Rect(20,42,480,29),page,pages);
+            if(tab!=page) StoryPanel.Clear();
             if(tab!=page) { page=tab; GUI.FocusControl(null); message="Apply saves this tab. Close discards unsaved edits."; }
+            if(page==4) { StoryPanel.Draw(data); return; }
             if(page==0)
             {
                 bonus=Edit(88,"Radius per tower after the first  (0–1000)",bonus);

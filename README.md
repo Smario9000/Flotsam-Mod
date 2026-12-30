@@ -1,6 +1,8 @@
-# FlotsamMod 0.0.2.0
+# FlotsamMod 0.0.2.1 test build
 
-[Download FlotsamMod.dll](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.2.0/FlotsamMod.dll) · [Guide](GUIDE.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
+[Story diagnostics and recovery guide](docs/Story.md) · [Download the 0.0.2.1 prerelease DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.2.1/FlotsamMod.dll). Back up your save before testing recovery.
+
+[Stable 0.0.2.0 DLL](https://github.com/Smario9000/Flotsam-Mod/releases/download/v0.0.2.0/FlotsamMod.dll) · [Guide](GUIDE.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
 
 - Research Rectangular Wood Plazas above Simple Decorations for 5 Knowledge to unlock ten sizes, from 1×2 to 4×5. Decorations automatically turn to fit and stay on one plaza.
@@ -18,7 +20,7 @@ The mod adds configurable starting crews, food and fresh water, separate mod sav
 
 1. Back up your saves. Follow the [Windows guide](GUIDE.md#install-on-windows) to install MelonLoader for the Mono build.
 2. Close the game and put one copy of `FlotsamMod.dll` in `Flotsam/Mods`. Remove previous copies.
-3. Start through Epic. Check `MelonLoader/Latest.log` for `Mod 0.0.2.0`. Press **Ctrl+Shift+F8** for [live settings](GUIDE.md#live-settings). Mod saves live in `UserData/FlotsamMod/Saves`.
+3. Start through Epic. Check `MelonLoader/Latest.log` for `Mod 0.0.2.1`. Press **Ctrl+Shift+F8** for [live settings](GUIDE.md#live-settings). Mod saves live in `UserData/FlotsamMod/Saves`.
 
 ## Compatibility
 

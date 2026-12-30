@@ -8,7 +8,7 @@ using MelonLoader;
 using MelonLoader.InternalUtils;
 using MelonLoader.Utils;
 
-[assembly: MelonInfo(typeof(FlotsamMod.Main), "FlotsamMod", "0.0.2.0",
+[assembly: MelonInfo(typeof(FlotsamMod.Main), "FlotsamMod", "0.0.2",
     "Smario9000", "https://github.com/Smario9000/Flotsam-Mod/releases")]
 [assembly: MelonGame("Pajama Llama Games", "Flotsam")]
 
@@ -65,6 +65,7 @@ namespace FlotsamMod
                 bool female = Settings.Read(data);
                 var game = Assembly.Load("Assembly-CSharp");
                 catalogGame=game;
+                StoryProbe.Game=game;
                 try { PlazaContent.Install(game,message => LoggerInstance.Msg(message)); }
                 catch(Exception e) { LoggerInstance.Warning("Plaza setup unavailable. "+e); }
                 // Install before the profile enumerates saves. A partial redirect

@@ -13,10 +13,10 @@ static class GameApi
         using var pe=new PEReader(stream);
         var r=pe.GetMetadataReader();
         int count=0;
-        void Verify(string name,string expected)
+        void Verify(string name,string expected,string ns="")
         {
             var t=r.TypeDefinitions.Select(h=>r.GetTypeDefinition(h))
-                .Single(d=>r.GetString(d.Name)==name && r.GetString(d.Namespace)=="");
+                .Single(d=>r.GetString(d.Name)==name && r.GetString(d.Namespace)==ns);
             var members=t.GetFields().Select(h=>r.GetString(r.GetFieldDefinition(h).Name))
                 .Concat(t.GetMethods().Select(h=>r.GetString(r.GetMethodDefinition(h).Name))).ToHashSet();
             foreach(var item in expected.Split(' '))
@@ -25,6 +25,35 @@ static class GameApi
                 count++;
             }
         }
+        const string narrative="PajamaLlama.Flotsam.Narrative";
+        Verify("StartingScenario","_triggerIndex _triggerIndexToRestore _triggerables _currentTriggerable _nextScenario OnRegionEntered OnTriggerableScoutTowerRevealDialogueEnded",narrative);
+        Verify("ScenarioBase","get_Restored",narrative);
+        Verify("ScenarioTriggerableBase","_conditions get_WasTriggered get_IsRetriggerable Reset",narrative);
+        Verify("TriggerableScoutTowerReveal","_prePanDialogue _postPanDialogue",narrative);
+        Verify("IWorldRegion","TryReturnScoutingLandmark get_Flags","PajamaLlama.Flotsam.World");
+        Verify("GameManager","StoryManager PersistenceManager WorldManager WorldMapManager UIManager RadioMessagesManager");
+        Verify("StoryManager","_scenarioInstance _activeQuests _pendingQuests _pendingDistressSignals _activeDistressSignalQuests _completedQuests _failedQuests _restartedQuests");
+        Verify("WorldMapManager","WorldMap");
+        Verify("WorldMap","_isChangingState _revealLandmarkEvent _movementBlockers get_Townheart OnRevealLandmark OnRevealSpawnerRoutineCompleted");
+        Verify("WorldMapTownheart","get_IsMoving");
+        Verify("RevealSpawnerEvent","get_OpenMapIfInactive");
+        Verify("WorldManager","get_World _region");
+        Verify("World","get_TownheartMapPosition");
+        Verify("LandmarkSpawner","get_ScoutingState");
+        Verify("PersistenceManager","get_IsSaving get_IsLoadingSave");
+        Verify("LoadingScreen","get_IsLoading");
+        Verify("UIManager","TryGetPanel");
+        Verify("PanelID","DialoguePanel");
+        Verify("DialoguePanel","_currentDialogue _queuedDialogueRequests");
+        Verify("DialogueTrigger","get_EndOfDialogueReceived get_TriggerOnlyOnce");
+        Verify("GameEventDispatcher","_instance GameEvents");
+        Verify("GameEventType","RegionEntered DialogueEnded");
+        Verify("RadioMessagesManager","get_RadioBuiltDay get_State");
+        Verify("ExpertiseManager","get_ResearchPoints");
+        Verify("GameSettings","GameplaySettings");
+        Verify("GameplaySettings","get_RadioTechnician");
+        Verify("AgentProfile","get_PastBackground");
+        Verify("TechTreeNode","get_Requirements get_Dependencies get_Cost IsUnlocked IsResearchable");
         Verify("WorldMap","UpdateScouting _watchFOWRange _defaultFOWRange ReturnTileSpawningRange");
         Verify("WorldMapManager","ReturnTileSpawningRange");
         Verify("WatchTower","IsEnabled _instances");

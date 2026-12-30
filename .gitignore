@@ -32,3 +32,7 @@ Tests/**
 !Tests/Placement/*.cs
 !Tests/Placement/*.csproj
 !docs/*.html
+
+!Tests/Story/
+!Tests/Story/*.cs
+!Tests/Story/*.csproj

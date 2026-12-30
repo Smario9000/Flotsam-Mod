@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.2.1 — Story diagnostics (testing)
+
+- Inspect the current scenario, trigger conditions, pending dialogue, quests and radio research. Export a local report from the Story tab.
+- [Re-arm a restored scout tower reveal](docs/Story.md) only after confirming a backup and checking the live event listeners.
+- Use 0.0.2 in MelonInfo and 0.0.2.1 for the DLL and updater.
+
 ## 0.0.2.0 — Rectangular Wood Plazas and live settings
 
 - Research Rectangular Wood Plazas above Simple Decorations for 5 Knowledge to unlock ten sizes, from 1×2 to 4×5. Decorations automatically turn to fit and stay on one plaza.
