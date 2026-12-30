@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.2.2 — Minimap island history (testing)
+
+Fixes minimap history disappearing when the game shifts the map origin after travel and reload.
+
+- Identify islands by tile index and local position. Read old notes using exact positions in the current and original map coordinates.
+- Preserve unmatched journal entries. No game tasks, resources or story triggers are reset.
+- Back up your save before updating. Load a copy, check known scouted islands, then save under a new name and reload. Older mod versions cannot read migrated journal keys. Keep the original backup if you plan to downgrade.
+
+Windows Mono preview. Automated tests passed. In-game verification pending. Use the in-game updater or replace Mods/FlotsamMod.dll with the game closed. MelonLoader displays 0.0.2. The updater uses 0.0.2.2.
+
 ## 0.0.2.1 — Story diagnostics (testing)
 
 - Inspect the current scenario, trigger conditions, pending dialogue, quests and radio research. Export a local report from the Story tab.

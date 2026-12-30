@@ -38,7 +38,15 @@ namespace FlotsamMod
             for (int i=1;i<rows.Length;i++)
             {
                 var fields=rows[i].Split('|');
-                var xy=fields[0].Split(',');
+                string position=fields[0];
+                if(position.StartsWith("T",StringComparison.Ordinal))
+                {
+                    int colon=position.IndexOf(':');
+                    if(colon<2 || !int.TryParse(position.Substring(1,colon-1),NumberStyles.Integer,
+                        CultureInfo.InvariantCulture,out _)) throw new InvalidDataException("Invalid island tile");
+                    position=position.Substring(colon+1);
+                }
+                var xy=position.Split(',');
                 if (fields.Length!=3 || xy.Length!=2 || !Coordinate(xy[0]) || !Coordinate(xy[1]) ||
                     !keys.Add(fields[0]) || !int.TryParse(fields[1],out int state) || state<0 || state>3)
                     throw new InvalidDataException("Invalid island entry");
@@ -47,6 +55,45 @@ namespace FlotsamMod
                 entries.Add(new Entry{Key=fields[0],State=state,Text=text});
             }
             return entries;
+        }
+
+        // The first retained world tile moves to the origin on load. TilePosition
+        // stays local to the tile and Index survives pruning and serialization.
+        internal static string TileKey(int index,float x,float z) =>
+            "T"+index.ToString(CultureInfo.InvariantCulture)+":"+x.ToString("R",CultureInfo.InvariantCulture)+
+            ","+z.ToString("R",CultureInfo.InvariantCulture);
+
+        internal sealed class LegacyIndex
+        {
+            readonly Dictionary<float,List<KeyValuePair<float,string>>> byZ =
+                new Dictionary<float,List<KeyValuePair<float,string>>>();
+            internal void Clear()=>byZ.Clear();
+            internal bool Empty=>byZ.Count==0;
+            internal void Add(string key)
+            {
+                if(key.StartsWith("T",StringComparison.Ordinal)) return;
+                var parts=key.Split(',');
+                float x=float.Parse(parts[0],CultureInfo.InvariantCulture);
+                float z=float.Parse(parts[1],CultureInfo.InvariantCulture);
+                if(!byZ.TryGetValue(z,out var bucket))
+                    byZ.Add(z,bucket=new List<KeyValuePair<float,string>>());
+                bucket.Add(new KeyValuePair<float,string>(x,key));
+            }
+
+            // Only use an exact saved float match in the current or original frame.
+            // Never merge two candidate notes or guess from a nearby island.
+            internal string Match(float z,float currentX,float originalX)
+            {
+                if(!byZ.TryGetValue(z,out var bucket)) return null;
+                string found=null;
+                foreach(var pair in bucket)
+                {
+                    if(pair.Key!=currentX && pair.Key!=originalX) continue;
+                    if(found!=null) return null;
+                    found=pair.Value;
+                }
+                return found;
+            }
         }
 
         private static bool Coordinate(string value) =>

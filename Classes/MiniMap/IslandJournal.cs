@@ -83,11 +83,25 @@ namespace FlotsamMod
                     if (spawner!=null) yield return spawner;
         }
 
+        private static readonly JournalSave.LegacyIndex legacy=new JournalSave.LegacyIndex();
+
         private static string Key(object spawner)
         {
-            var p=(Vector3)P(spawner,"WorldPosition");
-            return p.x.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+","+
-                p.z.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
+            var tile=P(spawner,"WorldTile");
+            var local=(Vector2)P(spawner,"TilePosition");
+            string key=JournalSave.TileKey((int)P(tile,"Index"),local.x,local.y);
+            if(notes.ContainsKey(key) || legacy.Empty) return key;
+            var world=P(AccessTools.Field(manager,"WorldManager").GetValue(null),"World");
+            var offset=(Vector2)P(tile,"Offset");
+            float origin=(float)P(world,"FirstTileOffsetX");
+            var pos=(Vector3)P(spawner,"WorldPosition");
+            string previous=legacy.Match(pos.z,pos.x,local.x+(origin+offset.x));
+            if(previous!=null && notes.TryGetValue(previous,out var note))
+            {
+                notes.Add(key,note);
+                notes.Remove(previous);
+            }
+            return key;
         }
 
         private static void Opened(bool __result,object ____actionsBehaviour)
@@ -277,7 +291,7 @@ namespace FlotsamMod
 
         private static void End()
         {
-            notes.Clear(); hitFrame=-1; hovered=null; pending=null; pendingSave=null;
+            notes.Clear(); legacy.Clear(); hitFrame=-1; hovered=null; pending=null; pendingSave=null;
         }
         private static void Load(object __instance)
         {
@@ -306,7 +320,10 @@ namespace FlotsamMod
             var entries=JournalSave.Decode(rows,stamp,embedded);
             if (entries==null) return false;
             foreach (var entry in entries)
+            {
+                legacy.Add(entry.Key);
                 notes.Add(entry.Key,new Note{State=(Status)entry.State,Text=entry.Text});
+            }
             return true;
         }
 

@@ -39,6 +39,9 @@ static class GameApi
         Verify("RevealSpawnerEvent","get_OpenMapIfInactive");
         Verify("WorldManager","get_World _region");
         Verify("World","get_TownheartMapPosition");
+        Verify("World","get_FirstTileOffsetX");
+        Verify("WorldTile","get_Index get_Offset");
+        Verify("LandmarkSpawner","get_WorldTile get_TilePosition get_WorldPosition");
         Verify("LandmarkSpawner","get_ScoutingState");
         Verify("PersistenceManager","get_IsSaving get_IsLoadingSave");
         Verify("LoadingScreen","get_IsLoading");

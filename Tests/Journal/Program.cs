@@ -29,6 +29,35 @@ class Program
     static void Check(bool ok) { if (!ok) throw new Exception("Journal test failed"); }
     static void Main(string[] args)
     {
+        var legacy=new JournalSave.LegacyIndex();
+        legacy.Add("25786.06,448.865417");
+        Check(legacy.Match(448.865417f,2786.06f,25786.06f)!=null);
+        Check(legacy.Match(448.865417f,2786.06f,25786.08f)==null);
+        legacy.Add("2786.06,448.865417");
+        Check(legacy.Match(448.865417f,2786.06f,25786.06f)==null);
+        legacy.Clear();
+        Check(legacy.Empty);
+        string tileKey=JournalSave.TileKey(6,-1213.94f,448.865417f);
+        Check(tileKey!=JournalSave.TileKey(7,-1213.94f,448.865417f));
+        Check(JournalSave.Decode(new[]{"1",tileKey+"|3|WA=="},"1",true)[0].Key==tileKey);
+        if(args.Length==4 && args[0]=="--tiles")
+        {
+            var entries=JournalSave.Decode(JournalSave.Read(File.OpenRead(args[1])),"1",true);
+            foreach(var note in entries) legacy.Add(note.Key);
+            var matches=new System.Collections.Generic.HashSet<string>();
+            var keys=new System.Collections.Generic.HashSet<string>();
+            foreach(var line in File.ReadLines(args[2]))
+            {
+                var f=line.Split(' ').Select(x=>float.Parse(x,System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                var old=legacy.Match(f[2],f[1]+f[3],f[1]+(f[3]+f[4]));
+                if(old==null) continue;
+                Check(matches.Add(old));
+                Check(keys.Add(JournalSave.TileKey((int)f[0],f[1],f[2])));
+            }
+            Console.WriteLine("Matched "+matches.Count+" of "+entries.Count+" archived entries to retained tiles");
+            Check(matches.Count==int.Parse(args[3]));
+            return;
+        }
         Features.Run();
         Plazas.Run();
         LiveTests.Run();
